@@ -1,0 +1,2737 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HelixMind 3D AI — Spring Design Calculator Bot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-0: #060b18;
+      --bg-1: #0c1528;
+      --bg-card: rgba(12, 21, 40, 0.84);
+      --bg-input: rgba(6, 11, 24, 0.94);
+      --border: rgba(0, 229, 255, 0.2);
+      --border-hi: rgba(0, 229, 255, 0.58);
+      --cyan: #00e5ff;
+      --blue: #3b82f6;
+      --amber: #ffb703;
+      --emerald: #10b981;
+      --crimson: #ef4444;
+      --text-0: #f1f5f9;
+      --text-1: #94a3b8;
+      --text-2: #64748b;
+      --f-head: 'Space Grotesk', system-ui, sans-serif;
+      --f-orb: 'Orbitron', 'Space Grotesk', system-ui, sans-serif;
+      --f-ui: 'Inter', system-ui, sans-serif;
+      --f-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --r-lg: 16px;
+      --r-md: 12px;
+      --r-sm: 8px;
+      --shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background: linear-gradient(160deg, var(--bg-0) 0%, var(--bg-1) 100%);
+      color: var(--text-0);
+      font-family: var(--f-ui);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-0); }
+    ::-webkit-scrollbar-thumb { background: rgba(0, 229, 255, 0.28); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(0, 229, 255, 0.55); }
+
+    .bg-grid {
+      background-image:
+        linear-gradient(rgba(0, 229, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 229, 255, 0.035) 1px, transparent 1px);
+      background-size: 38px 38px;
+    }
+
+    /* PAGE TRANSITION CURTAIN */
+    #page-transition {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #0e224d 0%, #060b18 75%);
+      opacity: 0;
+      clip-path: circle(0% at 50% 50%);
+      transition: clip-path 0.6s cubic-bezier(0.77, 0, 0.175, 1), opacity 0.3s ease;
+    }
+    #page-transition.active {
+      pointer-events: all;
+      opacity: 1;
+      clip-path: circle(150% at 50% 50%);
+    }
+    .loader-coil {
+      width: 74px;
+      height: 78px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      animation: coilBounce 0.6s ease-in-out infinite alternate;
+    }
+    .loader-coil span {
+      display: block;
+      width: 68px;
+      height: 11px;
+      border-radius: 99px;
+      border: 3px solid var(--cyan);
+      box-shadow: 0 0 16px var(--cyan);
+      transform: skewY(-10deg);
+    }
+    @keyframes coilBounce {
+      from { height: 80px; filter: drop-shadow(0 0 10px var(--cyan)); }
+      to { height: 38px; filter: drop-shadow(0 0 22px var(--amber)); }
+    }
+    .loader-text {
+      margin-top: 20px;
+      font-family: var(--f-orb);
+      font-size: 0.9rem;
+      letter-spacing: 0.16em;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    /* PAGE VIEWS */
+    .page-view { display: none; min-height: 100vh; width: 100%; position: relative; }
+    .page-view.active { display: block; animation: fadeIn 0.45s ease forwards; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    /* ========================================================================
+       PAGE 1: HOME PAGE
+       ======================================================================== */
+    #home-3d-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .home-wrap {
+      position: relative;
+      z-index: 2;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 36px 20px 64px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .ai-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 20px;
+      border-radius: 999px;
+      background: rgba(0, 229, 255, 0.1);
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      font-family: var(--f-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: var(--cyan);
+      box-shadow: 0 0 24px rgba(0, 229, 255, 0.22);
+      margin-bottom: 18px;
+    }
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+      animation: dotPulse 1.6s infinite;
+      flex-shrink: 0;
+    }
+    @keyframes dotPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.4); opacity: 0.55; }
+    }
+    .hero-title {
+      font-family: var(--f-orb);
+      font-size: clamp(2.4rem, 5.8vw, 4.4rem);
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.08;
+      background: linear-gradient(135deg, #ffffff 0%, #00e5ff 52%, #3b82f6 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 26px rgba(0, 229, 255, 0.28));
+      margin-bottom: 10px;
+    }
+    .hero-sub {
+      font-family: var(--f-head);
+      font-size: clamp(1rem, 2.2vw, 1.35rem);
+      color: #e2e8f0;
+      font-weight: 500;
+      margin-bottom: 22px;
+    }
+    .case-banner {
+      padding: 14px 28px;
+      border-radius: var(--r-md);
+      background: linear-gradient(135deg, rgba(255, 183, 3, 0.14), rgba(12, 21, 40, 0.88));
+      border: 1px solid rgba(255, 183, 3, 0.5);
+      color: #fde68a;
+      font-family: var(--f-head);
+      font-size: clamp(0.95rem, 1.8vw, 1.16rem);
+      font-weight: 600;
+      margin-bottom: 20px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 8px 28px rgba(255, 183, 3, 0.14);
+    }
+    .meta-card {
+      width: 100%;
+      max-width: 860px;
+      padding: 20px 24px;
+      border-radius: var(--r-lg);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      box-shadow: var(--shadow);
+      margin-bottom: 34px;
+    }
+    .inst-name {
+      font-family: var(--f-head);
+      font-size: clamp(1rem, 2vw, 1.26rem);
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+    .inst-dept {
+      font-family: var(--f-head);
+      font-size: 0.98rem;
+      color: var(--cyan);
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .meta-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    .meta-pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(6, 11, 24, 0.82);
+      border: 1px solid rgba(59, 130, 246, 0.38);
+      font-size: 0.82rem;
+      color: #cbd5e1;
+    }
+    .meta-pill strong { color: #ffffff; }
+
+    .sec-label {
+      font-family: var(--f-mono);
+      font-size: 0.8rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .sec-label::before, .sec-label::after {
+      content: '';
+      width: 40px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+    }
+
+    .contrib-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(205px, 1fr));
+      gap: 16px;
+      margin-bottom: 38px;
+    }
+    .contrib-card {
+      padding: 20px 16px;
+      border-radius: var(--r-lg);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    .contrib-card:hover {
+      transform: translateY(-7px);
+      border-color: var(--cyan);
+      box-shadow: 0 18px 36px rgba(0, 229, 255, 0.22);
+    }
+    .avatar {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--cyan), var(--blue));
+      padding: 2px;
+      box-shadow: 0 0 16px rgba(0, 229, 255, 0.28);
+    }
+    .avatar-in {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: var(--bg-0);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--f-orb);
+      font-weight: 700;
+      font-size: 1rem;
+      color: var(--cyan);
+    }
+    .c-name { font-family: var(--f-head); font-size: 1.02rem; font-weight: 700; color: #fff; margin-bottom: 6px; }
+    .c-usn {
+      display: inline-block;
+      font-family: var(--f-mono);
+      font-size: 0.76rem;
+      color: var(--cyan);
+      background: rgba(0, 229, 255, 0.1);
+      border: 1px solid rgba(0, 229, 255, 0.28);
+      padding: 3px 10px;
+      border-radius: 99px;
+      margin-bottom: 6px;
+    }
+    .c-roll { font-size: 0.82rem; color: var(--text-1); }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 38px;
+      border-radius: 999px;
+      border: none;
+      cursor: pointer;
+      font-family: var(--f-head);
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: #040915;
+      background: linear-gradient(135deg, #00e5ff 0%, #3b82f6 100%);
+      box-shadow: 0 0 34px rgba(0, 229, 255, 0.48), 0 12px 26px rgba(0, 0, 0, 0.45);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .cta-btn:hover {
+      transform: translateY(-3px) scale(1.03);
+      box-shadow: 0 0 48px rgba(0, 229, 255, 0.75), 0 16px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    /* ========================================================================
+       PAGE 2: 3D LABORATORY & UNIVERSAL AI CALCULATOR
+       ======================================================================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 20px;
+      background: rgba(6, 11, 24, 0.94);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-group { display: flex; align-items: center; gap: 10px; }
+    .brand-title { font-family: var(--f-orb); font-size: 1.05rem; font-weight: 700; color: #fff; }
+    .brand-title span { color: var(--cyan); }
+
+    .safety-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-family: var(--f-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      border: 1px solid var(--emerald);
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+    }
+    .safety-pill.warn { border-color: var(--amber); background: rgba(255, 183, 3, 0.16); color: #fde68a; }
+    .safety-pill.danger { border-color: var(--crimson); background: rgba(239, 68, 68, 0.2); color: #f87171; }
+
+    .btn-ghost {
+      padding: 7px 13px;
+      border-radius: var(--r-sm);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border);
+      color: var(--text-0);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    .studio-main {
+      max-width: 1500px;
+      margin: 0 auto;
+      padding: 16px 18px 60px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .glass-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      backdrop-filter: blur(14px);
+      box-shadow: var(--shadow);
+      padding: 16px;
+    }
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .panel-title {
+      font-family: var(--f-head);
+      font-size: 1rem;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* AI COPILOT */
+    .ai-row { display: flex; gap: 10px; margin-bottom: 10px; }
+    .ai-input {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: var(--r-md);
+      background: var(--bg-input);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      color: #fff;
+      font-family: var(--f-ui);
+      font-size: 0.88rem;
+      outline: none;
+    }
+    .ai-input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.14); }
+    .btn-primary {
+      padding: 11px 20px;
+      border-radius: var(--r-md);
+      border: none;
+      background: linear-gradient(135deg, var(--cyan), var(--blue));
+      color: #040915;
+      font-family: var(--f-head);
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .chip-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(6, 11, 24, 0.85);
+      border: 1px solid rgba(0, 229, 255, 0.24);
+      color: #cbd5e1;
+      font-size: 0.76rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .chip-btn:hover, .chip-btn.active {
+      background: rgba(0, 229, 255, 0.16);
+      border-color: var(--cyan);
+      color: #fff;
+    }
+    .ai-reply {
+      padding: 12px 14px;
+      border-radius: var(--r-md);
+      background: rgba(6, 11, 24, 0.82);
+      border-left: 3px solid var(--cyan);
+      font-size: 0.85rem;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+    .ai-reply strong { color: var(--cyan); }
+    .ai-reply code {
+      font-family: var(--f-mono);
+      color: #fde68a;
+      background: rgba(255, 183, 3, 0.12);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    /* MAIN 2-COLUMN STUDIO GRID */
+    .studio-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1120px) { .studio-grid { grid-template-columns: 1fr; } }
+
+    /* 3D VIEWPORT */
+    .viewport-wrap {
+      position: relative;
+      width: 100%;
+      height: 430px;
+      border-radius: var(--r-md);
+      background: radial-gradient(circle at 50% 42%, #10244d 0%, #060b18 85%);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      overflow: hidden;
+      margin-bottom: 10px;
+      cursor: grab;
+      user-select: none;
+    }
+    .viewport-wrap:active { cursor: grabbing; }
+    #three-viewport { width: 100%; height: 100%; display: block; }
+    .webgl-fallback {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      color: #fde68a;
+      font-family: var(--f-mono);
+      font-size: 0.85rem;
+      background: rgba(6, 11, 24, 0.92);
+    }
+
+    /* 3D HUD OVERLAYS */
+    .hud-tl {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      pointer-events: none;
+      max-width: 270px;
+    }
+    .hud-box {
+      padding: 5px 9px;
+      border-radius: 8px;
+      background: rgba(6, 11, 24, 0.86);
+      border: 1px solid rgba(0, 229, 255, 0.24);
+      backdrop-filter: blur(6px);
+    }
+    .hud-l { font-family: var(--f-mono); font-size: 0.6rem; color: var(--text-1); text-transform: uppercase; }
+    .hud-v { font-family: var(--f-mono); font-size: 0.78rem; font-weight: 700; color: #fff; }
+
+    .hud-tr {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .hud-badge {
+      padding: 5px 10px;
+      border-radius: 99px;
+      background: rgba(6, 11, 24, 0.88);
+      border: 1px solid var(--cyan);
+      font-family: var(--f-mono);
+      font-size: 0.68rem;
+      color: var(--cyan);
+    }
+    .hud-dim {
+      display: none;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(6, 11, 24, 0.9);
+      border: 1px solid rgba(59, 130, 246, 0.5);
+      font-family: var(--f-mono);
+      font-size: 0.66rem;
+      color: #e2e8f0;
+      text-align: right;
+      line-height: 1.45;
+    }
+    .hud-dim.show { display: block; }
+
+    .hud-legend {
+      display: none;
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(6, 11, 24, 0.92);
+      border: 1px solid rgba(255, 183, 3, 0.5);
+      width: 225px;
+      text-align: left;
+    }
+    .hud-legend.show { display: block; }
+    .leg-title { font-family: var(--f-mono); font-size: 0.64rem; color: #fde68a; font-weight: 700; margin-bottom: 4px; }
+    .leg-bar {
+      height: 10px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #2563eb 0%, #00e5ff 25%, #10b981 50%, #ffb703 75%, #ef4444 100%);
+      margin-bottom: 4px;
+    }
+    .leg-scale { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: 0.62rem; color: #cbd5e1; }
+    .leg-note { font-size: 0.6rem; color: #94a3b8; margin-top: 3px; line-height: 1.25; }
+
+    .hud-compare {
+      position: absolute;
+      bottom: 36px;
+      left: 10px;
+      right: 10px;
+      display: none;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      pointer-events: none;
+    }
+    .hud-compare.show { display: grid; }
+    .cmp-card {
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(6, 11, 24, 0.9);
+      border: 1px solid rgba(0, 229, 255, 0.25);
+      font-family: var(--f-mono);
+      font-size: 0.64rem;
+      line-height: 1.35;
+      color: #cbd5e1;
+    }
+    .cmp-card strong { display: block; font-size: 0.7rem; color: #fff; margin-bottom: 2px; }
+
+    .hud-bot {
+      position: absolute;
+      bottom: 8px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .hud-hint {
+      font-size: 0.68rem;
+      color: var(--text-1);
+      background: rgba(6, 11, 24, 0.85);
+      padding: 4px 10px;
+      border-radius: 99px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .ctrl-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; align-items: center; }
+    .ctrl-lbl { font-family: var(--f-mono); font-size: 0.7rem; color: var(--text-1); }
+    .ctrl-btn {
+      padding: 6px 10px;
+      border-radius: var(--r-sm);
+      background: rgba(6, 11, 24, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #cbd5e1;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .ctrl-btn:hover, .ctrl-btn.active {
+      background: rgba(0, 229, 255, 0.16);
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .scrubber-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: rgba(6, 11, 24, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 0.76rem;
+      color: var(--text-1);
+      margin-bottom: 10px;
+    }
+    .scrubber-bar input[type="range"] { flex: 1; min-width: 100px; accent-color: var(--cyan); cursor: pointer; }
+
+    /* LIVE F-DELTA GRAPH */
+    .fd-card {
+      padding: 12px;
+      border-radius: var(--r-md);
+      background: rgba(6, 11, 24, 0.88);
+      border: 1px solid rgba(0, 229, 255, 0.22);
+    }
+    .fd-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-family: var(--f-head);
+      font-size: 0.82rem;
+      color: #e2e8f0;
+    }
+    .fd-coords { font-family: var(--f-mono); font-size: 0.72rem; color: var(--cyan); }
+    #canvas-live-fd { width: 100%; height: 170px; display: block; }
+
+    /* CALCULATOR TABS */
+    .tabs-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .tab-btn {
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: rgba(6, 11, 24, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text-1);
+      font-family: var(--f-head);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: rgba(0, 229, 255, 0.16);
+      border-color: var(--cyan);
+      color: #fff;
+    }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .sub-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; align-items: center; }
+    .sub-pane { display: none; }
+    .sub-pane.active { display: block; }
+
+    .warn-box {
+      display: none;
+      padding: 8px 12px;
+      border-radius: var(--r-sm);
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+      font-size: 0.78rem;
+      margin-bottom: 10px;
+    }
+    .warn-box.show { display: block; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 0.74rem; color: var(--text-1); font-weight: 500; display: flex; justify-content: space-between; }
+    .field label span { font-family: var(--f-mono); color: var(--cyan); font-size: 0.7rem; }
+    .field input[type="number"], .field select {
+      padding: 8px 10px;
+      border-radius: var(--r-sm);
+      background: var(--bg-input);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-family: var(--f-mono);
+      font-size: 0.82rem;
+      outline: none;
+    }
+    .field input[type="number"]:focus, .field select:focus { border-color: var(--cyan); }
+    .field input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: 8px;
+    }
+    .kpi {
+      padding: 10px;
+      border-radius: var(--r-sm);
+      background: rgba(6, 11, 24, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .kpi.hi { border-color: rgba(0, 229, 255, 0.45); }
+    .kpi.ok { border-color: rgba(16, 185, 129, 0.5); }
+    .kpi.warn { border-color: rgba(255, 183, 3, 0.55); }
+    .kpi.bad { border-color: rgba(239, 68, 68, 0.6); }
+    .kpi-l { font-size: 0.68rem; color: var(--text-1); margin-bottom: 3px; }
+    .kpi-v { font-family: var(--f-mono); font-size: 0.88rem; font-weight: 700; color: #fff; }
+    .kpi-s { font-family: var(--f-mono); font-size: 0.66rem; color: var(--cyan); margin-top: 2px; }
+
+    .plot-card {
+      padding: 12px;
+      border-radius: var(--r-md);
+      background: rgba(6, 11, 24, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      margin-top: 10px;
+    }
+    .plot-card h5 { font-family: var(--f-head); font-size: 0.82rem; color: #e2e8f0; margin-bottom: 6px; }
+    .plot-canvas { width: 100%; height: 180px; display: block; }
+
+    .deriv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .step-card {
+      padding: 12px;
+      border-radius: var(--r-sm);
+      background: rgba(6, 11, 24, 0.84);
+      border: 1px solid rgba(0, 229, 255, 0.18);
+    }
+    .step-card h4 { font-family: var(--f-head); font-size: 0.84rem; color: var(--cyan); margin-bottom: 6px; }
+    .step-eq { font-family: var(--f-mono); font-size: 0.74rem; color: #e2e8f0; line-height: 1.55; }
+    .step-why { font-size: 0.74rem; color: var(--text-1); margin-top: 6px; line-height: 1.45; }
+
+    /* Page 2 Subtle Multicolour Result Accents (Strictly Scoped to #page-studio) */
+    #page-studio .kpi {
+      border-left: 3px solid rgba(0, 229, 255, 0.55);
+      transition: border-color 0.22s ease, transform 0.22s ease, box-shadow 0.22s ease;
+    }
+    #page-studio .kpi:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+    #page-studio .kpi:nth-child(5n+1) { border-left-color: #00e5ff; }
+    #page-studio .kpi:nth-child(5n+1) .kpi-s { color: #00e5ff; }
+    #page-studio .kpi:nth-child(5n+2) { border-left-color: #10b981; }
+    #page-studio .kpi:nth-child(5n+2) .kpi-s { color: #34d399; }
+    #page-studio .kpi:nth-child(5n+3) { border-left-color: #ffb703; }
+    #page-studio .kpi:nth-child(5n+3) .kpi-s { color: #fcd34d; }
+    #page-studio .kpi:nth-child(5n+4) { border-left-color: #a855f7; }
+    #page-studio .kpi:nth-child(5n+4) .kpi-s { color: #c084fc; }
+    #page-studio .kpi:nth-child(5n+5) { border-left-color: #f97316; }
+    #page-studio .kpi:nth-child(5n+5) .kpi-s { color: #fb923c; }
+    #page-studio .kpi.ok { border-color: rgba(16, 185, 129, 0.55); border-left-color: #10b981; }
+    #page-studio .kpi.warn { border-color: rgba(255, 183, 3, 0.58); border-left-color: #ffb703; }
+    #page-studio .kpi.bad { border-color: rgba(239, 68, 68, 0.65); border-left-color: #ef4444; }
+    #page-studio .kpi.hi { border-color: rgba(0, 229, 255, 0.45); }
+
+    #page-studio .hud-tl .hud-box:nth-child(1) { border-left: 2.5px solid #00e5ff; }
+    #page-studio .hud-tl .hud-box:nth-child(2) { border-left: 2.5px solid #ffb703; }
+    #page-studio .hud-tl .hud-box:nth-child(3) { border-left: 2.5px solid #f97316; }
+    #page-studio .hud-tl .hud-box:nth-child(4) { border-left: 2.5px solid #a855f7; }
+    #page-studio .hud-tl .hud-box:nth-child(5) { border-left: 2.5px solid #10b981; }
+
+    #page-studio .step-card:nth-child(5n+1) { border-left: 3px solid #00e5ff; }
+    #page-studio .step-card:nth-child(5n+2) { border-left: 3px solid #10b981; }
+    #page-studio .step-card:nth-child(5n+3) { border-left: 3px solid #ffb703; }
+    #page-studio .step-card:nth-child(5n+4) { border-left: 3px solid #a855f7; }
+    #page-studio .step-card:nth-child(5n+5) { border-left: 3px solid #f97316; }
+  </style>
+</head>
+<body class="bg-grid">
+
+  <!-- ANIMATED PAGE TRANSITION OVERLAY -->
+  <div id="page-transition">
+    <div class="loader-coil"><span></span><span></span><span></span><span></span></div>
+    <div class="loader-text" id="transition-text">Initializing 3D Spring Laboratory...</div>
+  </div>
+
+  <!-- ========================================================================
+       PAGE 1: HOME PAGE
+       ======================================================================== -->
+  <section id="page-home" class="page-view active">
+    <div id="home-3d-container"></div>
+    <div class="home-wrap">
+      <div class="ai-badge"><span class="pulse-dot"></span> AI-POWERED 3D MECHANICAL DESIGN STUDIO</div>
+      <h1 class="hero-title">HelixMind 3D AI</h1>
+      <p class="hero-sub">Intelligent Spring Design Calculator &amp; 3D Simulation Laboratory</p>
+
+      <div class="case-banner">Case Study: "Composite SPRING For Shock Absorption In Automotives"</div>
+
+      <div class="meta-card">
+        <div class="inst-name">KLE TECHNOLOGICAL UNIVERSITY, Belagavi Campus – 580031</div>
+        <div class="inst-dept">Mechanical Engineering Department</div>
+        <div class="meta-pills">
+          <div class="meta-pill">Course: <strong>Design of Machine Elements (23EMEC301)</strong></div>
+          <div class="meta-pill">Under the Guidance of: <strong>Dr. C. V. Adake</strong></div>
+          <div class="meta-pill">Academic Year: <strong>2026–27</strong></div>
+        </div>
+      </div>
+
+      <div class="sec-label">Project Contributors</div>
+      <div class="contrib-grid">
+        <div class="contrib-card">
+          <div class="avatar"><div class="avatar-in">SC</div></div>
+          <div class="c-name">Sidharth Chougule</div>
+          <div class="c-usn">USN: 02FE24BME027</div>
+          <div class="c-roll">Roll No: 21</div>
+        </div>
+        <div class="contrib-card">
+          <div class="avatar"><div class="avatar-in">RP</div></div>
+          <div class="c-name">Rushikesh Patil</div>
+          <div class="c-usn">USN: 02FE24BME031</div>
+          <div class="c-roll">Roll No: 23</div>
+        </div>
+        <div class="contrib-card">
+          <div class="avatar"><div class="avatar-in">PM</div></div>
+          <div class="c-name">Prathamesh Motre</div>
+          <div class="c-usn">USN: 02FE24BME036</div>
+          <div class="c-roll">Roll No: 28</div>
+        </div>
+        <div class="contrib-card">
+          <div class="avatar"><div class="avatar-in">PS</div></div>
+          <div class="c-name">Prajawal Shintre</div>
+          <div class="c-usn">USN: 02FE25BME407</div>
+          <div class="c-roll">Roll No: 49</div>
+        </div>
+        <div class="contrib-card">
+          <div class="avatar"><div class="avatar-in">NM</div></div>
+          <div class="c-name">Nizamuddin Mujawar</div>
+          <div class="c-usn">USN: 02FE24BME028</div>
+          <div class="c-roll">Roll No: 52</div>
+        </div>
+      </div>
+
+      <button class="cta-btn" id="btn-launch-studio">Launch AI Spring Calculator →</button>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       PAGE 2: 3D SPRING SIMULATION LABORATORY & UNIVERSAL AI CALCULATOR
+       ======================================================================== -->
+  <section id="page-studio" class="page-view">
+    <header class="topbar">
+      <div class="brand-group">
+        <button class="btn-ghost" id="btn-back-home">← Home</button>
+        <span class="pulse-dot"></span>
+        <div class="brand-title">HelixMind <span>3D AI</span></div>
+      </div>
+      <div class="safety-pill" id="global-safety-pill">● SAFE • FOS 2.0712</div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn-ghost" id="btn-export-top">Download Report (.txt)</button>
+      </div>
+    </header>
+
+    <main class="studio-main">
+      <!-- UNIVERSAL AI COPILOT -->
+      <section class="glass-panel">
+        <div class="panel-head">
+          <div class="panel-title"><span class="pulse-dot"></span> Universal AI Spring Copilot &amp; 3D Command Bar</div>
+          <span style="font-family:var(--f-mono); font-size:0.72rem; color:var(--text-1);">Ref: K. Mahadevan &amp; K. Balaveera Reddy (DDH 4th Ed., Ch. 11)</span>
+        </div>
+        <div class="ai-row">
+          <input type="text" id="ai-input" class="ai-input" placeholder='Type any spring query or 3D command: e.g., "F=500 D=60 d=12 N=5 G=8000 gfrp" or "switch to road" or "show stress heatmap"' />
+          <button class="btn-primary" id="btn-ai-send">Solve with AI</button>
+        </div>
+        <div class="chip-row">
+          <button class="chip-btn ai-chip" data-q="Load 500N GFRP Case Study">Load 500N GFRP Case Study</button>
+          <button class="chip-btn ai-chip" data-q="Target 20mm Deflection">Target 20mm Deflection</button>
+          <button class="chip-btn ai-chip" data-q="Switch to Road 3D">Switch to Road 3D</button>
+          <button class="chip-btn ai-chip" data-q="Show Stress Heatmap">Show Stress Heatmap</button>
+          <button class="chip-btn ai-chip" data-q="Compare Steel vs GFRP">Compare Steel vs GFRP</button>
+          <button class="chip-btn ai-chip" data-q="Explain Wahl Factor">Explain Wahl Factor</button>
+        </div>
+        <div class="ai-reply" id="ai-reply">
+          <strong>HelixMind 3D Lab Ready:</strong> Unified <code>SpringEngine</code> active at 4-decimal precision. Enter parameters, click a preset, or command the 3D rig above.
+        </div>
+      </section>
+
+      <!-- MAIN 2-COLUMN WORKSPACE -->
+      <div class="studio-grid">
+        <!-- LEFT: 3D SIMULATION VIEWPORT + LIVE F-DELTA GRAPH -->
+        <section class="glass-panel">
+          <div class="panel-head">
+            <div class="panel-title"><span class="pulse-dot"></span> Interactive 3D Spring Simulation Laboratory</div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn-ghost" id="btn-toggle-dims" style="padding:4px 10px; font-size:0.74rem;">Dimensions: OFF</button>
+              <button class="btn-ghost" id="btn-reset-cam" style="padding:4px 10px; font-size:0.74rem;">Reset View</button>
+            </div>
+          </div>
+
+          <!-- 4 Selectable 3D Simulation Modes -->
+          <div class="ctrl-row">
+            <button class="ctrl-btn active" data-sim="road">1. Vehicle Suspension (Road 3D)</button>
+            <button class="ctrl-btn" data-sim="utm">2. UTM Compression Rig</button>
+            <button class="ctrl-btn" data-sim="compare">3. Steel vs GFRP vs CFRP</button>
+            <button class="ctrl-btn" data-sim="cad">4. CAD &amp; Dimensions</button>
+          </div>
+
+          <!-- 3D Viewport + HUD -->
+          <div class="viewport-wrap" id="viewport-wrap">
+            <div id="three-viewport"></div>
+            <div class="webgl-fallback" id="webgl-fallback">WebGL 3D Viewport unavailable in this browser context. All numerical calculators, AI Copilot, and 2D graphs remain 100% operational.</div>
+
+            <div class="hud-tl">
+              <div class="hud-box"><div class="hud-l">Load F(t)</div><div class="hud-v" id="hud-F">500.0000 N</div></div>
+              <div class="hud-box"><div class="hud-l">Deflection δ(t)</div><div class="hud-v" id="hud-delta">2.6042 mm</div></div>
+              <div class="hud-box"><div class="hud-l">Peak Stress τ(t)</div><div class="hud-v" id="hud-tau">57.9368 MPa</div></div>
+              <div class="hud-box"><div class="hud-l">Stiffness k</div><div class="hud-v" id="hud-k">192.0000 N/mm</div></div>
+              <div class="hud-box" style="grid-column: span 2;"><div class="hud-l">Strain Energy U(t)</div><div class="hud-v" id="hud-U">0.6510 J</div></div>
+            </div>
+
+            <div class="hud-tr">
+              <div class="hud-badge" id="hud-road-badge" style="display:block;">Sprung Chassis Tower (m·ẍ + c·ẋ + k·x)</div>
+              <div class="hud-dim" id="hud-dim">
+                d = 12.0000 mm | D = 60.0000 mm<br/>
+                L0 = 99.0000 mm | Lc = 96.3958 mm | Ls = 84.0000 mm
+              </div>
+              <div class="hud-legend" id="hud-legend">
+                <div class="leg-title">Analytical Wahl Stress Approximation (MPa) — Not FEA</div>
+                <div class="leg-bar"></div>
+                <div class="leg-scale">
+                  <span id="leg-min">0.0000</span>
+                  <span id="leg-mid">28.9684</span>
+                  <span id="leg-max">57.9368</span>
+                </div>
+                <div class="leg-note">Inner coil radius shows peak Wahl curvature + direct shear stress.</div>
+              </div>
+            </div>
+
+            <div class="hud-compare" id="hud-compare">
+              <div class="cmp-card" id="cmp-steel"><strong>Spring Steel</strong></div>
+              <div class="cmp-card" id="cmp-gfrp"><strong>GFRP Composite</strong></div>
+              <div class="cmp-card" id="cmp-cfrp"><strong>CFRP Composite</strong></div>
+            </div>
+
+            <div class="hud-bot">
+              <span class="hud-hint">Left-Drag: Orbit • Right/Shift-Drag: Pan • Scroll: Zoom</span>
+              <span class="hud-hint" id="hud-clash" style="color:#34d399;">Clearance &amp; Stability OK</span>
+            </div>
+          </div>
+
+          <!-- Road Profile Selector -->
+          <div class="ctrl-row" id="road-row" style="display:flex;">
+            <span class="ctrl-lbl">ROAD PROFILE:</span>
+            <button class="ctrl-btn active" data-road="bump">Speed Bump</button>
+            <button class="ctrl-btn" data-road="pothole">Pothole</button>
+            <button class="ctrl-btn" data-road="sine">Sine Wave</button>
+            <button class="ctrl-btn" data-road="rough">Rough Road</button>
+          </div>
+
+          <!-- Material Texture & Display Mode Toggles -->
+          <div class="ctrl-row">
+            <span class="ctrl-lbl">TEXTURE:</span>
+            <button class="ctrl-btn active" data-tex="gfrp">GFRP (Filament Weave)</button>
+            <button class="ctrl-btn" data-tex="steel">Spring Steel (Chrome)</button>
+            <button class="ctrl-btn" data-tex="cfrp">CFRP (Carbon Twill)</button>
+          </div>
+          <div class="ctrl-row">
+            <span class="ctrl-lbl">DISPLAY:</span>
+            <button class="ctrl-btn active" data-disp="solid">Solid</button>
+            <button class="ctrl-btn" data-disp="wireframe">Wireframe</button>
+            <button class="ctrl-btn" data-disp="stress">Stress Heatmap (Not FEA)</button>
+          </div>
+
+          <!-- Playback Controls -->
+          <div class="ctrl-row">
+            <button class="ctrl-btn" id="btn-play" style="border-color:var(--emerald); color:#34d399;">⏸ Pause</button>
+            <button class="ctrl-btn" id="btn-reset-sim">↺ Reset</button>
+            <button class="ctrl-btn" id="btn-slowmo">Slow-Mo (0.25x)</button>
+            <span class="ctrl-lbl" style="margin-left:6px;">Speed:</span>
+            <input type="range" id="speed-slider" min="0.25" max="3.0" step="0.25" value="1.0" style="width:95px; accent-color:var(--cyan);" />
+            <span id="speed-val" style="font-family:var(--f-mono); font-size:0.74rem; color:var(--cyan);">1.00x</span>
+          </div>
+
+          <div class="scrubber-bar">
+            <span>Manual Load Cycle:</span>
+            <input type="range" id="cycle-slider" min="0" max="100" value="35" />
+            <span id="cycle-val" style="font-family:var(--f-mono); color:var(--cyan); min-width:36px;">35%</span>
+          </div>
+
+          <!-- Synchronized Live F-delta Graph -->
+          <div class="fd-card">
+            <div class="fd-head">
+              <span>Live Synchronized Force vs. Deflection (F–δ) Curve</span>
+              <span class="fd-coords" id="fd-coords">δ = 2.6042 mm | F = 500.0000 N</span>
+            </div>
+            <canvas id="canvas-live-fd"></canvas>
+          </div>
+        </section>
+
+        <!-- RIGHT: 5 COMPLETE ENGINEERING CALCULATOR TABS -->
+        <section class="glass-panel">
+          <div class="tabs-bar">
+            <button class="tab-btn active" data-tab="t1">1. Forward Analysis</button>
+            <button class="tab-btn" data-tab="t2">2. Inverse Design</button>
+            <button class="tab-btn" data-tab="t3">3. Fatigue (Soderberg)</button>
+            <button class="tab-btn" data-tab="t4">4. Torsion, Leaf &amp; Combos</button>
+            <button class="tab-btn" data-tab="t5">5. Derivations &amp; Report</button>
+          </div>
+
+          <div id="warn-box" class="warn-box"></div>
+
+          <!-- TAB 1: FORWARD ANALYSIS -->
+          <div id="t1" class="tab-pane active">
+            <div class="chip-row" style="margin-bottom:12px;">
+              <button class="chip-btn active" data-preset="gfrp500">GFRP 500N Case Study</button>
+              <button class="chip-btn" data-preset="gfrp20">Revised 20mm GFRP (G=1040)</button>
+              <button class="chip-btn" data-preset="autoShock">Automotive Coil Shock</button>
+              <button class="chip-btn" data-preset="icValve">IC Engine Valve</button>
+              <button class="chip-btn" data-preset="heavyBuf">Heavy Buffer</button>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label>Material</label>
+                <select id="f-mat">
+                  <option value="gfrp" selected>GFRP (Composite)</option>
+                  <option value="cfrp">CFRP (Carbon-Epoxy)</option>
+                  <option value="steel">Spring Steel</option>
+                  <option value="custom">Custom Material</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>End Type</label>
+                <select id="f-end">
+                  <option value="sq_ground" selected>Squared &amp; Ground (Nt=N+2)</option>
+                  <option value="squared">Squared (Nt=N+2)</option>
+                  <option value="plain_ground">Plain &amp; Ground (Nt=N+1)</option>
+                  <option value="plain">Plain (Nt=N)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Axial Load <span>F (N)</span></label>
+                <input type="number" id="f-F" value="500" min="1" step="10" />
+                <input type="range" id="r-F" min="50" max="5000" step="10" value="500" />
+              </div>
+              <div class="field">
+                <label>Mean Coil Dia <span>D (mm)</span></label>
+                <input type="number" id="f-D" value="60" min="5" step="1" />
+                <input type="range" id="r-D" min="15" max="200" step="1" value="60" />
+              </div>
+              <div class="field">
+                <label>Wire/Rod Dia <span>d (mm)</span></label>
+                <input type="number" id="f-d" value="12" min="1" step="0.5" />
+                <input type="range" id="r-d" min="2" max="30" step="0.5" value="12" />
+              </div>
+              <div class="field">
+                <label>Active Coils <span>N</span></label>
+                <input type="number" id="f-N" value="5" min="1" step="0.5" />
+                <input type="range" id="r-N" min="2" max="20" step="0.5" value="5" />
+              </div>
+              <div class="field">
+                <label>Shear Modulus <span>G (MPa)</span></label>
+                <input type="number" id="f-G" value="8000" min="100" step="100" />
+              </div>
+              <div class="field">
+                <label>Density <span>ρ (kg/m³)</span></label>
+                <input type="number" id="f-rho" value="2000" min="100" step="50" />
+              </div>
+              <div class="field">
+                <label>Allowable Stress <span>τ_allow (MPa)</span></label>
+                <input type="number" id="f-tau" value="120" min="10" step="10" />
+              </div>
+            </div>
+            <div class="kpi-grid" id="kpi-t1"></div>
+          </div>
+
+          <!-- TAB 2: INVERSE DESIGN -->
+          <div id="t2" class="tab-pane">
+            <div class="sub-tabs">
+              <button class="ctrl-btn active" data-inv="invA">Mode A: Find Wire Dia (d)</button>
+              <button class="ctrl-btn" data-inv="invB">Mode B: Find Coils (N)</button>
+              <button class="ctrl-btn" data-inv="invC">Mode C: Find Shear Mod (G)</button>
+              <button class="ctrl-btn" id="btn-apply-3d" style="margin-left:auto; border-color:var(--emerald); color:#34d399;">Apply to 3D Rig →</button>
+            </div>
+            <div id="invA" class="sub-pane active">
+              <div class="form-grid">
+                <div class="field"><label>Load <span>F (N)</span></label><input type="number" id="ia-F" value="1000" /></div>
+                <div class="field"><label>Spring Index <span>C</span></label><input type="number" id="ia-C" value="6" step="0.5" /></div>
+                <div class="field"><label>Allowable Stress <span>τ_allow (MPa)</span></label><input type="number" id="ia-tau" value="350" /></div>
+              </div>
+              <div class="kpi-grid" id="kpi-invA"></div>
+            </div>
+            <div id="invB" class="sub-pane">
+              <div class="form-grid">
+                <div class="field"><label>Load <span>F (N)</span></label><input type="number" id="ib-F" value="500" /></div>
+                <div class="field"><label>Mean Dia <span>D (mm)</span></label><input type="number" id="ib-D" value="60" /></div>
+                <div class="field"><label>Wire Dia <span>d (mm)</span></label><input type="number" id="ib-d" value="12" /></div>
+                <div class="field"><label>Shear Mod <span>G (MPa)</span></label><input type="number" id="ib-G" value="8000" /></div>
+                <div class="field"><label>Target Deflection <span>δ (mm)</span></label><input type="number" id="ib-del" value="20" /></div>
+              </div>
+              <div class="kpi-grid" id="kpi-invB"></div>
+            </div>
+            <div id="invC" class="sub-pane">
+              <div class="form-grid">
+                <div class="field"><label>Load <span>F (N)</span></label><input type="number" id="ic-F" value="500" /></div>
+                <div class="field"><label>Mean Dia <span>D (mm)</span></label><input type="number" id="ic-D" value="60" /></div>
+                <div class="field"><label>Wire Dia <span>d (mm)</span></label><input type="number" id="ic-d" value="12" /></div>
+                <div class="field"><label>Active Coils <span>N</span></label><input type="number" id="ic-N" value="5" /></div>
+                <div class="field"><label>Target Deflection <span>δ (mm)</span></label><input type="number" id="ic-del" value="20" /></div>
+              </div>
+              <div class="kpi-grid" id="kpi-invC"></div>
+            </div>
+          </div>
+
+          <!-- TAB 3: FATIGUE (SODERBERG & GOODMAN) -->
+          <div id="t3" class="tab-pane">
+            <div class="form-grid">
+              <div class="field"><label>Min Load <span>F_min (N)</span></label><input type="number" id="fat-min" value="400" /></div>
+              <div class="field"><label>Max Load <span>F_max (N)</span></label><input type="number" id="fat-max" value="1000" /></div>
+              <div class="field"><label>Ultimate Strength <span>S_ut (MPa)</span></label><input type="number" id="fat-sut" value="1200" /></div>
+              <div class="field"><label>Shear Yield <span>S_ys (MPa)</span></label><input type="number" id="fat-sys" value="600" /></div>
+              <div class="field"><label>Endurance Limit <span>S_en (MPa)</span></label><input type="number" id="fat-sen" value="350" /></div>
+            </div>
+            <div class="kpi-grid" id="kpi-t3"></div>
+            <div class="plot-card">
+              <h5>Live Soderberg &amp; Goodman Fatigue Diagram (Using Current D &amp; d)</h5>
+              <canvas id="canvas-soderberg" class="plot-canvas"></canvas>
+            </div>
+          </div>
+
+          <!-- TAB 4: TORSION, LEAF & COMBOS -->
+          <div id="t4" class="tab-pane">
+            <div class="sub-tabs">
+              <button class="ctrl-btn active" data-oth="oth-tor">Helical Torsion</button>
+              <button class="ctrl-btn" data-oth="oth-leaf">Multi-Leaf Spring</button>
+              <button class="ctrl-btn" data-oth="oth-comb">Series / Parallel / Concentric</button>
+            </div>
+            <div id="oth-tor" class="sub-pane active">
+              <div class="form-grid">
+                <div class="field"><label>Torque <span>M (N·mm)</span></label><input type="number" id="tor-M" value="15000" /></div>
+                <div class="field"><label>Mean Dia <span>D (mm)</span></label><input type="number" id="tor-D" value="40" /></div>
+                <div class="field"><label>Wire Dia <span>d (mm)</span></label><input type="number" id="tor-d" value="5" /></div>
+                <div class="field"><label>Active Coils <span>N</span></label><input type="number" id="tor-N" value="6" /></div>
+                <div class="field"><label>Young's Mod <span>E (MPa)</span></label><input type="number" id="tor-E" value="207000" /></div>
+              </div>
+              <div class="kpi-grid" id="kpi-tor"></div>
+            </div>
+            <div id="oth-leaf" class="sub-pane">
+              <div class="form-grid">
+                <div class="field"><label>Central Load <span>2F (N)</span></label><input type="number" id="lf-2F" value="20000" /></div>
+                <div class="field"><label>Span <span>2L (mm)</span></label><input type="number" id="lf-2L" value="1000" /></div>
+                <div class="field"><label>Full Leaves <span>n_f</span></label><input type="number" id="lf-nf" value="2" min="1" /></div>
+                <div class="field"><label>Graduated <span>n_g</span></label><input type="number" id="lf-ng" value="6" min="0" /></div>
+                <div class="field"><label>Width <span>b (mm)</span></label><input type="number" id="lf-b" value="60" /></div>
+                <div class="field"><label>Thickness <span>t (mm)</span></label><input type="number" id="lf-t" value="10" /></div>
+                <div class="field"><label>Young's Mod <span>E (MPa)</span></label><input type="number" id="lf-E" value="210000" /></div>
+              </div>
+              <div class="kpi-grid" id="kpi-leaf"></div>
+            </div>
+            <div id="oth-comb" class="sub-pane">
+              <div class="form-grid">
+                <div class="field"><label>Spring 1 Stiffness <span>k₁ (N/mm)</span></label><input type="number" id="cm-k1" value="25" /></div>
+                <div class="field"><label>Spring 2 Stiffness <span>k₂ (N/mm)</span></label><input type="number" id="cm-k2" value="40" /></div>
+                <div class="field"><label>Total Load <span>F (N)</span></label><input type="number" id="cm-F" value="1000" /></div>
+              </div>
+              <div class="kpi-grid" id="kpi-comb"></div>
+            </div>
+          </div>
+
+          <!-- TAB 5: DERIVATIONS & REPORT -->
+          <div id="t5" class="tab-pane">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+              <span style="font-family:var(--f-head); font-size:0.88rem; color:#fde68a;">Step-by-Step Derivations &amp; Why Each Parameter Matters</span>
+              <button class="btn-primary" id="btn-export-t5" style="padding:7px 14px; font-size:0.78rem;">Download Engineering Report (.txt)</button>
+            </div>
+            <div class="deriv-grid" id="deriv-grid"></div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </section>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      'use strict';
+
+      /* ======================================================================
+         1. UNIFIED CALCULATION ENGINE (DDH 4th Ed., Ch. 11 — 4 Decimal Places)
+         ====================================================================== */
+      const MATS = {
+        gfrp:   { name: 'GFRP (Composite)',    G: 8000,  rho: 2000, tau: 120, tex: 'gfrp' },
+        cfrp:   { name: 'CFRP (Carbon-Epoxy)', G: 22000, rho: 1550, tau: 240, tex: 'cfrp' },
+        steel:  { name: 'Spring Steel',        G: 80000, rho: 7850, tau: 550, tex: 'steel' },
+        custom: { name: 'Custom Material',     G: 8000,  rho: 2000, tau: 120, tex: 'gfrp' }
+      };
+
+      const STD_WIRES = [0.5, 0.8, 1.0, 1.2, 1.5, 1.6, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 20.0, 22.0, 25.0, 28.0, 30.0];
+      const fmt = (v, n = 4) => (Number.isFinite(v) ? v.toFixed(n) : '—');
+
+      const SpringEngine = {
+        compute(p) {
+          const F = Math.max(0.1, Number(p.F) || 500);
+          const D = Math.max(2, Number(p.D) || 60);
+          const d = Math.max(0.5, Number(p.d) || 12);
+          const N = Math.max(1, Number(p.N) || 5);
+          const G = Math.max(100, Number(p.G) || 8000);
+          const rho = Math.max(100, Number(p.rho) || 2000);
+          const tauAllow = Math.max(1, Number(p.tauAllow) || 120);
+          const end = p.end || 'sq_ground';
+
+          const C = D / d;
+          const safeC = Math.max(1.21, C);
+          const Kw = ((4 * safeC - 1) / (4 * safeC - 4)) + (0.615 / safeC);
+          const Ks = 1 + (0.5 / safeC);
+
+          const tau0 = (8 * F * D) / (Math.PI * Math.pow(d, 3));
+          const tau = Kw * tau0;
+          const tauOut = Math.max(0, tau0 * (((4 * safeC + 1) / (4 * safeC + 4)) - (0.615 / safeC)));
+
+          const delta = (8 * F * Math.pow(D, 3) * N) / (G * Math.pow(d, 4));
+          const k = (G * Math.pow(d, 4)) / (8 * Math.pow(D, 3) * N);
+          const U_Nmm = 0.5 * F * delta;
+          const U_J = U_Nmm / 1000;
+
+          let Nt = N + 2, Ls = Nt * d;
+          if (end === 'squared') { Nt = N + 2; Ls = (Nt + 1) * d; }
+          else if (end === 'plain_ground') { Nt = N + 1; Ls = Nt * d; }
+          else if (end === 'plain') { Nt = N; Ls = (Nt + 1) * d; }
+
+          const clearance = Math.max(0.15 * delta, 0.25 * d * N);
+          const L0 = Ls + delta + clearance;
+          const deltaMax = Math.max(0.0001, L0 - Ls);
+          const isClash = delta >= deltaMax - 1e-6;
+          const deltaActual = Math.min(delta, deltaMax);
+          const Lc = Math.max(Ls, L0 - deltaActual);
+          const pitch = (L0 - (Nt - N) * d) / N;
+
+          const slenderness = L0 / D;
+          const buckleStatus = slenderness <= 2.63 ? 'Safe (All Ends)' : (slenderness <= 4.0 ? 'Safe (Fixed-Guided)' : 'Buckling Risk (L0/D > 4.0)');
+
+          // Exact SI Units Surge Frequency: d_m, D_m in meters, G_Pa = G * 1e6
+          const d_m = d / 1000, D_m = D / 1000;
+          const fnFixed = (d_m / (2 * Math.PI * D_m * D_m * N)) * Math.sqrt((G * 1e6) / (2 * rho));
+          const fnFree = 0.5 * fnFixed;
+
+          const mass = rho * (Math.PI * (d_m * d_m / 4)) * (Math.PI * D_m * Nt);
+          const wr = ((7850 - rho) / 7850) * 100;
+          const fos = tauAllow / tau;
+
+          return {
+            F, D, d, N, G, rho, tauAllow, end,
+            C, Kw, Ks, tau0, tau, tauOut, delta, deltaActual, deltaMax, isClash,
+            k, U_Nmm, U_J, Nt, Ls, L0, Lc, pitch,
+            slenderness, buckleStatus, fnFixed, fnFree, mass, wr, fos
+          };
+        }
+      };
+
+      const state = Object.assign(SpringEngine.compute({ F: 500, D: 60, d: 12, N: 5, G: 8000, rho: 2000, tauAllow: 120, end: 'sq_ground' }), {
+        matKey: 'gfrp',
+        texKey: 'gfrp',
+        simMode: 'road',
+        roadProfile: 'bump',
+        dispMode: 'solid',
+        showDims: false,
+        playing: true,
+        speed: 1.0,
+        slowMo: false,
+        cycle: 0.35,
+        roadBind: false,
+        lastInv: null,
+        reportText: ''
+      });
+
+      /* ======================================================================
+         2. PROCEDURAL TEXTURES & PRE-ALLOCATED IN-PLACE 3D HELIX GEOMETRY
+         ====================================================================== */
+      const TEX = {};
+      function buildTextures() {
+        if (typeof THREE === 'undefined') return;
+        // GFRP Filament Weave
+        const cg = document.createElement('canvas'); cg.width = 128; cg.height = 128;
+        const gctx = cg.getContext('2d');
+        gctx.fillStyle = '#0f172a'; gctx.fillRect(0, 0, 128, 128);
+        for (let y = 0; y < 128; y += 16) {
+          for (let x = 0; x < 128; x += 16) {
+            const alt = ((x + y) / 16) % 2 === 0;
+            gctx.fillStyle = alt ? '#ffb703' : '#1e293b';
+            gctx.fillRect(x + 1, y + 1, 14, 14);
+            if (alt) { gctx.fillStyle = 'rgba(254,240,138,0.35)'; gctx.fillRect(x + 2, y + 2, 12, 4); }
+          }
+        }
+        TEX.gfrp = new THREE.CanvasTexture(cg);
+        TEX.gfrp.wrapS = TEX.gfrp.wrapT = THREE.RepeatWrapping;
+        TEX.gfrp.repeat.set(16, 2);
+
+        // CFRP Carbon Twill
+        const cc = document.createElement('canvas'); cc.width = 64; cc.height = 64;
+        const cctx = cc.getContext('2d');
+        cctx.fillStyle = '#090d16'; cctx.fillRect(0, 0, 64, 64);
+        for (let y = 0; y < 64; y += 8) {
+          for (let x = 0; x < 64; x += 8) {
+            const ph = ((x + y) / 8) % 4;
+            cctx.fillStyle = ph < 2 ? '#293242' : '#111827';
+            cctx.fillRect(x, y, 7, 7);
+            if (ph === 0) { cctx.fillStyle = 'rgba(148,163,184,0.22)'; cctx.fillRect(x, y, 7, 2); }
+          }
+        }
+        TEX.cfrp = new THREE.CanvasTexture(cc);
+        TEX.cfrp.wrapS = TEX.cfrp.wrapT = THREE.RepeatWrapping;
+        TEX.cfrp.repeat.set(22, 3);
+
+        // Brushed Steel
+        const cs = document.createElement('canvas'); cs.width = 128; cs.height = 128;
+        const sctx = cs.getContext('2d');
+        const gr = sctx.createLinearGradient(0, 0, 0, 128);
+        gr.addColorStop(0, '#cbd5e1'); gr.addColorStop(0.5, '#f8fafc'); gr.addColorStop(1, '#94a3b8');
+        sctx.fillStyle = gr; sctx.fillRect(0, 0, 128, 128);
+        sctx.fillStyle = 'rgba(15,23,42,0.08)';
+        for (let i = 0; i < 64; i++) sctx.fillRect(0, i * 2, 128, 1);
+        TEX.steel = new THREE.CanvasTexture(cs);
+        TEX.steel.wrapS = TEX.steel.wrapT = THREE.RepeatWrapping;
+        TEX.steel.repeat.set(8, 2);
+
+        // Enhanced High-Detail Studio Textures (Page 2 only; Homepage TEX.gfrp stays identical)
+        const cgs = document.createElement('canvas'); cgs.width = 256; cgs.height = 256;
+        const gs = cgs.getContext('2d');
+        gs.fillStyle = '#0b1324'; gs.fillRect(0, 0, 256, 256);
+        for (let y = 0; y < 256; y += 32) {
+          for (let x = 0; x < 256; x += 32) {
+            const alt = ((x + y) / 32) % 2 === 0;
+            const gGrad = gs.createLinearGradient(x, y, x + 32, y + 32);
+            if (alt) {
+              gGrad.addColorStop(0, '#f59e0b');
+              gGrad.addColorStop(0.5, '#fde047');
+              gGrad.addColorStop(1, '#b45309');
+            } else {
+              gGrad.addColorStop(0, '#1e293b');
+              gGrad.addColorStop(0.5, '#334155');
+              gGrad.addColorStop(1, '#0f172a');
+            }
+            gs.fillStyle = gGrad;
+            gs.fillRect(x + 1, y + 1, 30, 30);
+            gs.fillStyle = alt ? 'rgba(255,255,255,0.22)' : 'rgba(0,229,255,0.08)';
+            gs.fillRect(x + 3, y + 3, 26, 4);
+          }
+        }
+        TEX.gfrpStudio = new THREE.CanvasTexture(cgs);
+        TEX.gfrpStudio.wrapS = TEX.gfrpStudio.wrapT = THREE.RepeatWrapping;
+        TEX.gfrpStudio.repeat.set(16, 2);
+
+        const ccs = document.createElement('canvas'); ccs.width = 256; ccs.height = 256;
+        const cs2 = ccs.getContext('2d');
+        cs2.fillStyle = '#070b12'; cs2.fillRect(0, 0, 256, 256);
+        for (let y = 0; y < 256; y += 16) {
+          for (let x = 0; x < 256; x += 16) {
+            const ph = ((x + y) / 16) % 4;
+            const cGrad = cs2.createLinearGradient(x, y, x + 16, y + 16);
+            if (ph < 2) {
+              cGrad.addColorStop(0, '#334155');
+              cGrad.addColorStop(0.5, '#475569');
+              cGrad.addColorStop(1, '#1e293b');
+            } else {
+              cGrad.addColorStop(0, '#0f172a');
+              cGrad.addColorStop(0.5, '#1e293b');
+              cGrad.addColorStop(1, '#090d16');
+            }
+            cs2.fillStyle = cGrad;
+            cs2.fillRect(x + 1, y + 1, 14, 14);
+            if (ph === 0) { cs2.fillStyle = 'rgba(203,213,225,0.22)'; cs2.fillRect(x + 2, y + 2, 12, 3); }
+          }
+        }
+        TEX.cfrpStudio = new THREE.CanvasTexture(ccs);
+        TEX.cfrpStudio.wrapS = TEX.cfrpStudio.wrapT = THREE.RepeatWrapping;
+        TEX.cfrpStudio.repeat.set(20, 3);
+
+        const css = document.createElement('canvas'); css.width = 256; css.height = 256;
+        const ss = css.getContext('2d');
+        const sGrad = ss.createLinearGradient(0, 0, 0, 256);
+        sGrad.addColorStop(0, '#94a3b8');
+        sGrad.addColorStop(0.25, '#e2e8f0');
+        sGrad.addColorStop(0.5, '#f8fafc');
+        sGrad.addColorStop(0.75, '#cbd5e1');
+        sGrad.addColorStop(1, '#64748b');
+        ss.fillStyle = sGrad; ss.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 128; i++) {
+          ss.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.07)';
+          ss.fillRect(0, i * 2, 256, 1);
+        }
+        TEX.steelStudio = new THREE.CanvasTexture(css);
+        TEX.steelStudio.wrapS = TEX.steelStudio.wrapT = THREE.RepeatWrapping;
+        TEX.steelStudio.repeat.set(8, 2);
+      }
+
+      const TUBE_SEG = 128, RAD_SEG = 12;
+      function createHelixGeo() {
+        const count = (TUBE_SEG + 1) * (RAD_SEG + 1);
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array(count * 3);
+        const nor = new Float32Array(count * 3);
+        const col = new Float32Array(count * 3);
+        const uvs = new Float32Array(count * 2);
+        const idx = [];
+        for (let i = 0; i <= TUBE_SEG; i++) {
+          const u = i / TUBE_SEG;
+          for (let j = 0; j <= RAD_SEG; j++) {
+            const v = j / RAD_SEG;
+            const k = (i * (RAD_SEG + 1) + j) * 2;
+            uvs[k] = u; uvs[k + 1] = v;
+          }
+        }
+        for (let i = 0; i < TUBE_SEG; i++) {
+          for (let j = 0; j < RAD_SEG; j++) {
+            const a = i * (RAD_SEG + 1) + j;
+            const b = (i + 1) * (RAD_SEG + 1) + j;
+            const c = (i + 1) * (RAD_SEG + 1) + (j + 1);
+            const d = i * (RAD_SEG + 1) + (j + 1);
+            idx.push(a, b, d, b, c, d);
+          }
+        }
+        geo.setIndex(idx);
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+        geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 12);
+        return geo;
+      }
+
+      const _col = typeof THREE !== 'undefined' ? new THREE.Color() : null;
+      function updateHelixInPlace(geo, radius, height, turns, wireR, stressMode, stressRatio) {
+        const safeH = Math.max(turns * wireR * 2.04, height);
+        const pos = geo.attributes.position.array;
+        const nor = geo.attributes.normal.array;
+        const col = geo.attributes.color.array;
+        const totalAng = Math.PI * 2 * turns;
+        let ptr = 0;
+        for (let i = 0; i <= TUBE_SEG; i++) {
+          const t = i / TUBE_SEG;
+          const ang = t * totalAng;
+          const cosA = Math.cos(ang), sinA = Math.sin(ang);
+          const cx = cosA * radius, cy = (t - 0.5) * safeH, cz = sinA * radius;
+
+          const tx = -sinA * radius * totalAng, ty = safeH, tz = cosA * radius * totalAng;
+          const tLen = Math.hypot(tx, ty, tz) || 1;
+          const utx = tx / tLen, uty = ty / tLen, utz = tz / tLen;
+          const nx = cosA, ny = 0, nz = sinA;
+          const bx = uty * nz - utz * ny, by = utz * nx - utx * nz, bz = utx * ny - uty * nx;
+
+          for (let j = 0; j <= RAD_SEG; j++) {
+            const phi = (j / RAD_SEG) * Math.PI * 2;
+            const cP = Math.cos(phi), sP = Math.sin(phi);
+            const vnx = cP * nx + sP * bx, vny = cP * ny + sP * by, vnz = cP * nz + sP * bz;
+            pos[ptr] = cx + wireR * vnx;
+            pos[ptr + 1] = cy + wireR * vny;
+            pos[ptr + 2] = cz + wireR * vnz;
+            nor[ptr] = vnx; nor[ptr + 1] = vny; nor[ptr + 2] = vnz;
+
+            if (stressMode && _col) {
+              const inner = (1 - cP) * 0.5;
+              const norm = Math.min(1, Math.max(0, (0.22 + 0.78 * inner) * Math.min(1.15, Math.max(0.25, stressRatio))));
+              _col.setHSL(0.66 * (1 - norm), 0.95, 0.52);
+              col[ptr] = _col.r; col[ptr + 1] = _col.g; col[ptr + 2] = _col.b;
+            }
+            ptr += 3;
+          }
+        }
+        geo.attributes.position.needsUpdate = true;
+        geo.attributes.normal.needsUpdate = true;
+        if (stressMode) geo.attributes.color.needsUpdate = true;
+      }
+
+      /* ======================================================================
+         3. PAGE 1: 3D BACKGROUND SCENE (ISOLATED LOOP)
+         ====================================================================== */
+      let homeScene, homeCam, homeRen, homeSpring, homeHalo, homePts, homeRaf = null, homeTick = 0;
+
+      function initHome3D() {
+        try {
+          if (typeof THREE === 'undefined') return;
+          const box = document.getElementById('home-3d-container');
+          if (!box) return;
+          homeScene = new THREE.Scene();
+          homeCam = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+          homeCam.position.set(0, 0.6, 11);
+
+          homeRen = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+          homeRen.setSize(window.innerWidth, window.innerHeight);
+          homeRen.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+          box.appendChild(homeRen.domElement);
+
+          homeScene.add(new THREE.AmbientLight(0x94a3b8, 0.85));
+          const dl = new THREE.DirectionalLight(0x00e5ff, 1.4); dl.position.set(6, 8, 6); homeScene.add(dl);
+          const pl = new THREE.PointLight(0xffb703, 1.2, 30); pl.position.set(-6, -4, 4); homeScene.add(pl);
+
+          const geo = createHelixGeo();
+          updateHelixInPlace(geo, 1.65, 5.1, 6, 0.27, false, 0.5);
+          homeSpring = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: TEX.gfrp, roughness: 0.35, metalness: 0.35 }));
+          homeSpring.position.set(3.8, 0.2, -1);
+          homeSpring.rotation.z = 0.22;
+          homeScene.add(homeSpring);
+
+          const hGeo = createHelixGeo();
+          updateHelixInPlace(hGeo, 2.1, 5.5, 6, 0.08, false, 0.5);
+          homeHalo = new THREE.Mesh(hGeo, new THREE.MeshBasicMaterial({ color: 0x00e5ff, wireframe: true, transparent: true, opacity: 0.22 }));
+          homeHalo.position.copy(homeSpring.position);
+          homeHalo.rotation.copy(homeSpring.rotation);
+          homeScene.add(homeHalo);
+
+          const pGeo = new THREE.BufferGeometry();
+          const pArr = new Float32Array(120 * 3);
+          for (let i = 0; i < pArr.length; i++) pArr[i] = (Math.random() - 0.5) * 22;
+          pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
+          homePts = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x00e5ff, size: 0.08, transparent: true, opacity: 0.6 }));
+          homeScene.add(homePts);
+        } catch (err) {
+          console.warn('Home 3D fallback:', err);
+        }
+      }
+
+      function animHome() {
+        homeRaf = requestAnimationFrame(animHome);
+        if (!homeRen) return;
+        homeTick += 0.014;
+        const b = 1 + 0.08 * Math.sin(homeTick * 1.8);
+        homeSpring.rotation.y += 0.008;
+        homeSpring.scale.set(1, b, 1);
+        homeHalo.rotation.y -= 0.005;
+        homeHalo.scale.set(1, b, 1);
+        homePts.rotation.y += 0.0012;
+        homeRen.render(homeScene, homeCam);
+      }
+      function startHomeLoop() { if (homeRen && !homeRaf) animHome(); }
+      function stopHomeLoop() { if (homeRaf) { cancelAnimationFrame(homeRaf); homeRaf = null; } }
+
+      /* ======================================================================
+         4. PAGE 2: LAZY 3D STUDIO (4 MODES + DAMPED ORBIT / PAN / ZOOM)
+         ====================================================================== */
+      let sScene, sCam, sRen, studioInited = false, studioRaf = null;
+      let utmGrp, roadGrp, cmpGrp, cadGrp, dimGrp;
+      let utmSpring, utmCross, utmPlaten;
+      let wheelGrp, swingArm, roadSpring, damperCyl, damperRod, chassisTower, roadMesh, roadSeatBot, roadSeatTop;
+      let cmpSteel, cmpGfrp, cmpCfrp, cadSpring;
+      const MAT_POOL = {};
+
+      const camCtrl = {
+        yaw: 0.35, pitch: 0.22, dist: 11.2, panX: 0, panY: 0,
+        tYaw: 0.35, tPitch: 0.22, tDist: 11.2, tPanX: 0, tPanY: 0,
+        drag: 0, px: 0, py: 0
+      };
+
+      function getMat(overrideTex) {
+        if (state.dispMode === 'wireframe') return MAT_POOL.wire;
+        if (state.dispMode === 'stress') return MAT_POOL.stress;
+        return MAT_POOL[overrideTex || state.texKey] || MAT_POOL.gfrp;
+      }
+
+      function initStudio3DLazy() {
+        if (studioInited) return;
+        studioInited = true;
+        try {
+          if (typeof THREE === 'undefined') throw new Error('Three.js unavailable');
+          const box = document.getElementById('three-viewport');
+          const w = Math.max(320, box.clientWidth || 640);
+          const h = Math.max(240, box.clientHeight || 430);
+
+          sScene = new THREE.Scene();
+          sCam = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+          sRen = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+          sRen.setSize(w, h);
+          sRen.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+          box.appendChild(sRen.domElement);
+
+          const maxAniso = Math.min(4, sRen.capabilities.getMaxAnisotropy ? sRen.capabilities.getMaxAnisotropy() : 1);
+          [TEX.gfrpStudio, TEX.steelStudio, TEX.cfrpStudio].forEach(t => { if (t) t.anisotropy = maxAniso; });
+          MAT_POOL.gfrp = new THREE.MeshStandardMaterial({ map: TEX.gfrpStudio || TEX.gfrp, roughness: 0.34, metalness: 0.25 });
+          MAT_POOL.steel = new THREE.MeshStandardMaterial({ map: TEX.steelStudio || TEX.steel, color: 0xf1f5f9, roughness: 0.16, metalness: 0.9 });
+          MAT_POOL.cfrp = new THREE.MeshStandardMaterial({ map: TEX.cfrpStudio || TEX.cfrp, roughness: 0.28, metalness: 0.42 });
+          MAT_POOL.wire = new THREE.MeshBasicMaterial({ color: 0x00e5ff, wireframe: true });
+          MAT_POOL.stress = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.16 });
+
+          sScene.add(new THREE.AmbientLight(0xcbd5e1, 0.78));
+          sScene.add(new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.55));
+          const kLight = new THREE.DirectionalLight(0xffffff, 1.45); kLight.position.set(8, 12, 10); sScene.add(kLight);
+          const rLight = new THREE.DirectionalLight(0x00e5ff, 0.9); rLight.position.set(-8, 4, -6); sScene.add(rLight);
+          const wLight = new THREE.PointLight(0xffb703, 0.48, 28); wLight.position.set(-5, -4, 7); sScene.add(wLight);
+
+          const darkM = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.3 });
+          const chrM = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.9, roughness: 0.18 });
+
+          // Mode 1: UTM Compression Rig
+          utmGrp = new THREE.Group(); utmGrp.visible = false; sScene.add(utmGrp);
+          const base = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.55, 3.2), darkM); base.position.y = -2.85;
+          const head = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.45, 2.8), darkM); head.position.y = 3.1;
+          const colL = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 5.8, 16), chrM); colL.position.set(-2.45, 0.1, 0);
+          const colR = colL.clone(); colR.position.x = 2.45;
+          const anvil = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.9, 0.35, 32), chrM); anvil.position.y = -2.4;
+
+          utmCross = new THREE.Group();
+          const chBar = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.38, 1.8), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 }));
+          const lCell = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.5, 24), new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.6, roughness: 0.3 }));
+          lCell.position.y = -0.35;
+          utmPlaten = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.25, 32), chrM.clone());
+          utmPlaten.position.y = -0.7;
+          utmCross.add(chBar, lCell, utmPlaten);
+          utmCross.position.y = 2.4;
+
+          utmSpring = new THREE.Mesh(createHelixGeo(), getMat());
+          utmGrp.add(base, head, colL, colR, anvil, utmCross, utmSpring);
+
+          // Mode 2: Vehicle Suspension (Road 3D)
+          roadGrp = new THREE.Group(); roadGrp.visible = true; sScene.add(roadGrp);
+          const rGeo = new THREE.PlaneGeometry(24, 5, 64, 2); rGeo.rotateX(-Math.PI / 2);
+          roadMesh = new THREE.Mesh(rGeo, new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 }));
+          roadMesh.position.y = -2.4; roadGrp.add(roadMesh);
+          const rWire = new THREE.Mesh(rGeo, new THREE.MeshBasicMaterial({ color: 0x00e5ff, wireframe: true, transparent: true, opacity: 0.16 }));
+          rWire.position.y = -2.39; roadGrp.add(rWire);
+
+          wheelGrp = new THREE.Group(); wheelGrp.position.set(-2.2, -1.25, 0);
+          wheelGrp.add(new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.34, 14, 32), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })));
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.4, 20), chrM); hub.rotation.x = Math.PI / 2; wheelGrp.add(hub);
+          for (let i = 0; i < 5; i++) {
+            const sp = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.45, 0.12), chrM);
+            sp.rotation.z = (i * Math.PI) / 5; wheelGrp.add(sp);
+          }
+          const cal = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.42, 0.32), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.3 }));
+          cal.position.set(0.45, 0.1, 0.18); wheelGrp.add(cal);
+          roadGrp.add(wheelGrp);
+
+          swingArm = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.22, 0.28), darkM);
+          chassisTower = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.42, 1.6), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.3, emissive: 0x00e5ff, emissiveIntensity: 0.18 }));
+          chassisTower.position.set(0.45, 2.1, 0);
+          damperCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.55, 16), darkM);
+          damperRod = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 1.75, 16), chrM);
+          roadSeatBot = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 24), chrM);
+          roadSeatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.08, 24), chrM);
+          roadSpring = new THREE.Mesh(createHelixGeo(), getMat());
+          roadGrp.add(swingArm, chassisTower, damperCyl, damperRod, roadSeatBot, roadSeatTop, roadSpring);
+
+          // Mode 3: 3-Way Comparison
+          cmpGrp = new THREE.Group(); cmpGrp.visible = false; sScene.add(cmpGrp);
+          const cBase = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.3, 2.4), darkM); cBase.position.y = -2.35;
+          cmpSteel = new THREE.Mesh(createHelixGeo(), MAT_POOL.steel); cmpSteel.position.x = -2.9;
+          cmpGfrp = new THREE.Mesh(createHelixGeo(), MAT_POOL.gfrp); cmpGfrp.position.x = 0;
+          cmpCfrp = new THREE.Mesh(createHelixGeo(), MAT_POOL.cfrp); cmpCfrp.position.x = 2.9;
+          cmpGrp.add(cBase, cmpSteel, cmpGfrp, cmpCfrp);
+
+          // Mode 4: CAD & Dimensions
+          cadGrp = new THREE.Group(); cadGrp.visible = false; sScene.add(cadGrp);
+          cadSpring = new THREE.Mesh(createHelixGeo(), getMat());
+          cadGrp.add(cadSpring);
+
+          dimGrp = new THREE.Group(); dimGrp.visible = false;
+          dimGrp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(2.1, -2.2, 0), new THREE.Vector3(2.1, 2.2, 0)]), new THREE.LineBasicMaterial({ color: 0x00e5ff })));
+          dimGrp.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1.5, -2.55, 0), new THREE.Vector3(1.5, -2.55, 0)]), new THREE.LineBasicMaterial({ color: 0xffb703 })));
+          sScene.add(dimGrp);
+          setSimMode(state.simMode);
+          // Pointer Orbit / Pan / Zoom
+          const vp = document.getElementById('viewport-wrap');
+          vp.addEventListener('contextmenu', e => e.preventDefault());
+          vp.addEventListener('mousedown', e => {
+            camCtrl.drag = (e.button === 2 || e.shiftKey) ? 2 : 1;
+            camCtrl.px = e.clientX; camCtrl.py = e.clientY;
+          });
+          window.addEventListener('mouseup', () => { camCtrl.drag = 0; });
+          window.addEventListener('mousemove', e => {
+            if (!camCtrl.drag) return;
+            const dx = e.clientX - camCtrl.px, dy = e.clientY - camCtrl.py;
+            if (camCtrl.drag === 1) {
+              camCtrl.tYaw -= dx * 0.008;
+              camCtrl.tPitch = Math.max(-0.6, Math.min(1.15, camCtrl.tPitch + dy * 0.008));
+            } else {
+              camCtrl.tPanX -= dx * 0.012;
+              camCtrl.tPanY += dy * 0.012;
+            }
+            camCtrl.px = e.clientX; camCtrl.py = e.clientY;
+          });
+          vp.addEventListener('wheel', e => {
+            e.preventDefault();
+            camCtrl.tDist = Math.max(5.0, Math.min(22, camCtrl.tDist + e.deltaY * 0.008));
+          }, { passive: false });
+
+          // ResizeObserver for crisp WebGL & 2D Canvas
+          if (typeof ResizeObserver !== 'undefined') {
+            new ResizeObserver(() => resizeStudio()).observe(vp);
+          }
+        } catch (err) {
+          console.warn('Studio 3D fallback:', err);
+          const fb = document.getElementById('webgl-fallback');
+          if (fb) fb.style.display = 'flex';
+        }
+      }
+
+      function resizeStudio() {
+        if (!sRen || !sCam) return;
+        const box = document.getElementById('three-viewport');
+        if (!box || box.clientWidth < 10) return;
+        sCam.aspect = box.clientWidth / box.clientHeight;
+        sCam.updateProjectionMatrix();
+        sRen.setSize(box.clientWidth, box.clientHeight);
+      }
+
+      function roadHeight(x) {
+        const p = ((x % 12) + 12) % 12;
+        if (state.roadProfile === 'bump') return (p > 4 && p < 7.5) ? Math.sin(((p - 4) / 3.5) * Math.PI) * 0.72 : 0;
+        if (state.roadProfile === 'pothole') return (p > 4.5 && p < 7.2) ? -Math.sin(((p - 4.5) / 2.7) * Math.PI) * 0.65 : 0;
+        if (state.roadProfile === 'sine') return Math.sin(x * 0.9) * 0.42;
+        return Math.sin(x * 1.4) * 0.25 + Math.cos(x * 3.1) * 0.16;
+      }
+
+      /* ======================================================================
+         5. SYNCHRONIZED LIVE F-DELTA GRAPH
+         ====================================================================== */
+      function drawLiveFD(instDelta, instF) {
+        const c = document.getElementById('canvas-live-fd');
+        if (!c) return;
+        const w = c.clientWidth || 420, h = 170;
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+        const ctx = c.getContext('2d');
+        const pL = 44, pR = 16, pT = 16, pB = 26;
+        ctx.clearRect(0, 0, w, h);
+
+        const maxD = Math.max(state.deltaMax * 1.15, state.delta * 1.15, 0.1);
+        const maxF = Math.max(state.F * 1.15, 10);
+        const sx = v => pL + (Math.min(maxD, Math.max(0, v)) / maxD) * (w - pL - pR);
+        const sy = v => (h - pB) - (Math.min(maxF, Math.max(0, v)) / maxF) * (h - pT - pB);
+
+        ctx.strokeStyle = 'rgba(148,163,184,0.35)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(pL, pT); ctx.lineTo(pL, h - pB); ctx.lineTo(w - pR, h - pB); ctx.stroke();
+
+        const xSolid = sx(state.deltaMax);
+        ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#ef4444';
+        ctx.beginPath(); ctx.moveTo(xSolid, pT); ctx.lineTo(xSolid, h - pB); ctx.stroke();
+        ctx.restore();
+
+        const tx = sx(instDelta), ty = sy(instF);
+        ctx.fillStyle = 'rgba(16,185,129,0.22)';
+        ctx.beginPath(); ctx.moveTo(pL, h - pB); ctx.lineTo(tx, ty); ctx.lineTo(tx, h - pB); ctx.closePath(); ctx.fill();
+
+        ctx.strokeStyle = 'rgba(0,229,255,0.4)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(pL, h - pB); ctx.lineTo(sx(state.deltaActual), sy(state.k * state.deltaActual)); ctx.stroke();
+
+        ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.moveTo(pL, h - pB); ctx.lineTo(tx, ty); ctx.stroke();
+
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath(); ctx.arc(tx, ty, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 2; ctx.stroke();
+
+        ctx.font = '10px JetBrains Mono'; ctx.fillStyle = '#94a3b8';
+        ctx.fillText('F (N)', 6, pT + 6);
+        ctx.fillText('δ (mm)', w - 42, h - 8);
+        ctx.fillStyle = '#f87171';
+        ctx.fillText('Solid Limit', Math.max(pL + 4, xSolid - 58), pT + 10);
+
+        document.getElementById('fd-coords').textContent = `δ = ${fmt(instDelta, 4)} mm | F = ${fmt(instF, 4)} N`;
+      }
+
+      /* ======================================================================
+         6. STUDIO ANIMATION LOOP (ACTIVE ONLY ON PAGE 2)
+         ====================================================================== */
+      let roadX = 0, zCh = 0, vCh = 0, sTick = 0, lastFrameTs = 0, smoothFrac = 0.35, lastGeoKey = '', lastHudKey = '';
+      const _vW = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+      const _vP = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+      const _vBot = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+      const _vTop = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+      const _vDir = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
+      const _vUp = typeof THREE !== 'undefined' ? new THREE.Vector3(0, 1, 0) : null;
+
+      const HUD_EL = {
+        F: document.getElementById('hud-F'),
+        delta: document.getElementById('hud-delta'),
+        tau: document.getElementById('hud-tau'),
+        k: document.getElementById('hud-k'),
+        U: document.getElementById('hud-U'),
+        dim: document.getElementById('hud-dim'),
+        legMin: document.getElementById('leg-min'),
+        legMid: document.getElementById('leg-mid'),
+        legMax: document.getElementById('leg-max'),
+        clash: document.getElementById('hud-clash'),
+        cycleSlider: document.getElementById('cycle-slider'),
+        cycleVal: document.getElementById('cycle-val'),
+        cmpSteel: document.getElementById('cmp-steel'),
+        cmpGfrp: document.getElementById('cmp-gfrp'),
+        cmpCfrp: document.getElementById('cmp-cfrp')
+      };
+
+      function animStudio(now) {
+        studioRaf = requestAnimationFrame(animStudio);
+        const ts = typeof now === 'number' ? now : performance.now();
+        const dt = lastFrameTs ? Math.min(0.05, Math.max(0.001, (ts - lastFrameTs) / 1000)) : 0.01667;
+        lastFrameTs = ts;
+        const dtScale = dt * 60;
+        const effSpd = state.speed * (state.slowMo ? 0.25 : 1.0);
+        let targetFrac = state.cycle;
+
+        if (state.playing) {
+          if (state.simMode === 'road') {
+            roadX += 0.085 * effSpd * dtScale;
+            if (wheelGrp) wheelGrp.rotation.z -= 0.09 * effSpd * dtScale;
+          } else {
+            sTick += 0.036 * effSpd * dtScale;
+            targetFrac = 0.5 + 0.5 * Math.sin(sTick);
+            state.cycle = targetFrac;
+            const pct = Math.round(targetFrac * 100);
+            if (HUD_EL.cycleSlider.value != pct) {
+              HUD_EL.cycleSlider.value = pct;
+              HUD_EL.cycleVal.textContent = pct + '%';
+            }
+          }
+        }
+
+        const smoothAlpha = Math.min(1, 0.22 * dtScale);
+        smoothFrac += (targetFrac - smoothFrac) * smoothAlpha;
+        const frac = smoothFrac;
+
+        let instDelta = state.deltaActual * frac;
+        let instF = state.k * instDelta;
+
+        if (sRen && sCam) {
+          const camLerp = Math.min(1, 0.14 * dtScale);
+          camCtrl.yaw += (camCtrl.tYaw - camCtrl.yaw) * camLerp;
+          camCtrl.pitch += (camCtrl.tPitch - camCtrl.pitch) * camLerp;
+          camCtrl.dist += (camCtrl.tDist - camCtrl.dist) * camLerp;
+          camCtrl.panX += (camCtrl.tPanX - camCtrl.panX) * camLerp;
+          camCtrl.panY += (camCtrl.tPanY - camCtrl.panY) * camLerp;
+          sCam.position.set(
+            camCtrl.panX + Math.sin(camCtrl.yaw) * Math.cos(camCtrl.pitch) * camCtrl.dist,
+            camCtrl.panY + Math.sin(camCtrl.pitch) * camCtrl.dist + 0.25,
+            Math.cos(camCtrl.yaw) * Math.cos(camCtrl.pitch) * camCtrl.dist
+          );
+          sCam.lookAt(camCtrl.panX, camCtrl.panY, 0);
+
+          const turns = Math.max(2, Math.min(14, state.N));
+          const rSc = Math.max(0.55, Math.min(1.65, state.D / 44));
+          const wSc = Math.max(0.07, Math.min(0.32, (state.d / 44) * 0.92));
+          const isStr = state.dispMode === 'stress';
+          const geoKey = `${state.simMode}|${state.texKey}|${state.dispMode}|${state.roadProfile}|${state.F.toFixed(2)}|${state.D.toFixed(2)}|${state.d.toFixed(2)}|${state.N.toFixed(2)}|${state.G.toFixed(1)}|${frac.toFixed(4)}|${roadX.toFixed(3)}|${zCh.toFixed(4)}`;
+          const needGeo = geoKey !== lastGeoKey;
+
+          if (state.simMode === 'utm') {
+            utmSpring.material = getMat();
+            if (needGeo) {
+              const freeH = Math.max(turns * wSc * 2.25, 4.3);
+              const compR = Math.min(0.85, (instDelta / Math.max(1, state.L0)) * 2.4 + (instDelta / Math.max(0.01, state.deltaMax)) * 0.35);
+              const curH = Math.max(turns * wSc * 2.05, freeH * (1 - compR * 0.52));
+              updateHelixInPlace(utmSpring.geometry, rSc * 0.88, curH, turns, wSc * 0.9, isStr, (instF / Math.max(1, state.F)) * (state.tau / state.tauAllow));
+              utmSpring.position.y = -2.22 + curH / 2;
+              utmCross.position.y = -2.22 + curH + 0.82;
+              utmPlaten.material.emissive.setHex(state.isClash && frac > 0.92 ? 0xef4444 : 0x000000);
+              utmPlaten.material.emissiveIntensity = state.isClash && frac > 0.92 ? 0.55 : 0;
+            }
+          } else if (state.simMode === 'road') {
+            const zR = roadHeight(-2.2 + roadX);
+            if (state.playing) {
+              const kEff = Math.max(0.06, Math.min(0.45, state.k / 600));
+              const step = 0.16 * effSpd * dtScale;
+              for (let s = 0; s < 2; s++) {
+                const acc = -kEff * (zCh - zR) - 0.16 * vCh;
+                vCh += acc * step;
+                zCh += vCh * step;
+              }
+            }
+
+            // Nominal free strut span (wheel at zR=0, chassis at zCh=0)
+            const dx0 = 2.4 - (-2.2), dy0 = -1.1 - (-1.25), len0 = Math.hypot(dx0, dy0);
+            const bot0X = -2.2 + 0.45 * dx0 + 0.14 * (-dy0 / len0);
+            const bot0Y = -1.25 + 0.45 * dy0 + 0.14 * (dx0 / len0);
+            const top0X = 0.55, top0Y = 2.1 - 0.21;
+            const freeSpan = Math.hypot(top0X - bot0X, top0Y - bot0Y);
+
+            const seatThick = 0.08; // 0.04 half-thickness on each seat collar
+            const freeSeatGap = Math.max(1.2, freeSpan - seatThick);
+            const solidRatio = Math.min(0.84, Math.max(0.28, state.Ls / Math.max(1, state.L0)));
+            let minSeatGap = freeSeatGap * solidRatio;
+
+            // Constant wire radius & mean coil radius with guaranteed damper + tire clearance
+            const maxW = minSeatGap / (2 * (turns + 1) * 1.04);
+            const roadW = Math.max(0.03, Math.min(wSc * 0.62, maxW, 0.14));
+            minSeatGap = Math.max(minSeatGap, (turns * 2 * roadW * 1.04) + 2 * roadW);
+            const roadR = Math.min(0.60 - roadW, Math.max(rSc * 0.52, 0.14 + roadW + 0.10));
+
+            const minStrutLen = minSeatGap + seatThick;
+            const maxStrutLen = freeSpan + 0.45;
+
+            // Current wheel & swing-arm mounting seat positions
+            const wheelY = -1.25 + zR;
+            const pivotY = -1.1 + zCh * 0.3;
+            const dxArm = 2.4 - (-2.2), dyArm = pivotY - wheelY;
+            const armLen = Math.hypot(dxArm, dyArm) || 4.6;
+            const nxArm = -dyArm / armLen, nyArm = dxArm / armLen;
+
+            _vBot.set(-2.2 + 0.45 * dxArm + 0.14 * nxArm, wheelY + 0.45 * dyArm + 0.14 * nyArm, 0);
+            let towerY = 2.1 + zCh * 0.7;
+            _vTop.set(0.55, towerY - 0.21, 0);
+
+            const rawLen = _vBot.distanceTo(_vTop);
+            if (rawLen < minStrutLen) {
+              const dxS = _vTop.x - _vBot.x;
+              const minDy = Math.sqrt(Math.max(0.01, minStrutLen * minStrutLen - dxS * dxS));
+              _vTop.y = _vBot.y + minDy;
+              towerY = _vTop.y + 0.21;
+              if (vCh < 0) vCh = 0;
+            } else if (rawLen > maxStrutLen) {
+              const dxS = _vTop.x - _vBot.x;
+              const maxDy = Math.sqrt(Math.max(0.01, maxStrutLen * maxStrutLen - dxS * dxS));
+              _vTop.y = _vBot.y + maxDy;
+              towerY = _vTop.y + 0.21;
+              if (vCh > 0) vCh = 0;
+            }
+
+            const actualLen = _vBot.distanceTo(_vTop);
+            const seatGap = Math.max(minSeatGap, actualLen - seatThick);
+            const springH = Math.max(turns * 2 * roadW * 1.04, seatGap - 2 * roadW);
+            const availTravel = Math.max(0.05, freeSpan - minStrutLen);
+            const rawCompFrac = Math.max(0, (freeSpan - rawLen) / availTravel);
+            const clampedCompFrac = Math.min(1.0, Math.max(0, (freeSpan - actualLen) / availTravel));
+            state.roadBind = (rawLen <= minStrutLen + 0.005) || (rawCompFrac >= 0.995) || state.isClash;
+
+            instDelta = state.roadBind
+              ? state.deltaMax
+              : Math.min(state.deltaMax, state.deltaActual * Math.max(0.05, clampedCompFrac));
+            instF = state.k * instDelta;
+
+            if (needGeo) {
+              const rPos = roadMesh.geometry.attributes.position;
+              for (let i = 0; i < rPos.count; i++) rPos.setY(i, roadHeight(rPos.getX(i) + roadX));
+              rPos.needsUpdate = true;
+              wheelGrp.position.y = wheelY;
+              chassisTower.position.set(0.45, towerY, 0);
+              chassisTower.material.emissive.setHex(state.roadBind ? 0xef4444 : 0x00e5ff);
+
+              _vW.set(-2.2, wheelY, 0);
+              _vP.set(2.4, pivotY, 0);
+              swingArm.position.copy(_vW).add(_vP).multiplyScalar(0.5);
+              swingArm.rotation.z = Math.atan2(_vP.y - _vW.y, _vP.x - _vW.x);
+
+              _vDir.copy(_vTop).sub(_vBot).normalize();
+              roadSpring.material = getMat();
+              updateHelixInPlace(roadSpring.geometry, roadR, springH, turns, roadW, isStr, (instF / Math.max(1, state.F)) * (state.tau / state.tauAllow));
+              roadSpring.position.copy(_vBot).add(_vTop).multiplyScalar(0.5);
+              roadSpring.quaternion.setFromUnitVectors(_vUp, _vDir);
+
+              // Flush metallic mounting seat collars perpendicular to strut axis
+              const seatScale = Math.min(1.05, (roadR + roadW + 0.05) / 0.62);
+              roadSeatBot.position.copy(_vBot);
+              roadSeatBot.quaternion.copy(roadSpring.quaternion);
+              roadSeatBot.scale.set(seatScale, 1, seatScale);
+              roadSeatTop.position.copy(_vTop);
+              roadSeatTop.quaternion.copy(roadSpring.quaternion);
+              roadSeatTop.scale.set(seatScale, 1, seatScale);
+
+              // Telescoping hydraulic damper centered inside coils
+              damperCyl.position.copy(_vBot).addScaledVector(_vDir, Math.min(actualLen * 0.42, 0.85));
+              damperCyl.quaternion.copy(roadSpring.quaternion);
+              damperRod.position.copy(_vTop).addScaledVector(_vDir, -Math.min(actualLen * 0.42, 0.90));
+              damperRod.quaternion.copy(roadSpring.quaternion);
+            }
+          } else if (state.simMode === 'compare') {
+            if (needGeo) {
+              const st = SpringEngine.compute({ F: state.F, D: state.D, d: state.d, N: state.N, G: 80000, rho: 7850, tauAllow: 550, end: state.end });
+              const gf = SpringEngine.compute({ F: state.F, D: state.D, d: state.d, N: state.N, G: 8000,  rho: 2000, tauAllow: 120, end: state.end });
+              const cf = SpringEngine.compute({ F: state.F, D: state.D, d: state.d, N: state.N, G: 22000, rho: 1550, tauAllow: 240, end: state.end });
+              const maxVD = Math.max(st.deltaActual, gf.deltaActual, cf.deltaActual, 0.1);
+              [
+                { m: cmpSteel, r: st, tx: 'steel', el: HUD_EL.cmpSteel, nm: 'Spring Steel' },
+                { m: cmpGfrp,  r: gf, tx: 'gfrp',  el: HUD_EL.cmpGfrp,  nm: 'GFRP Composite' },
+                { m: cmpCfrp,  r: cf, tx: 'cfrp',  el: HUD_EL.cmpCfrp,  nm: 'CFRP Composite' }
+              ].forEach(it => {
+                const h = Math.max(turns * wSc * 2.05, 4.0 * (1 - 0.52 * frac * (it.r.deltaActual / maxVD)));
+                it.m.material = getMat(it.tx);
+                updateHelixInPlace(it.m.geometry, rSc * 0.72, h, turns, wSc * 0.78, isStr, (it.r.tau / it.r.tauAllow) * frac);
+                it.m.position.y = -2.2 + h / 2;
+                it.el.innerHTML = `<strong>${it.nm}</strong>δ: ${fmt(it.r.deltaActual * frac, 4)} mm<br/>k: ${fmt(it.r.k, 4)} N/mm<br/>m: ${fmt(it.r.mass, 4)} kg`;
+              });
+            }
+          } else if (state.simMode === 'cad') {
+            cadSpring.material = getMat();
+            if (needGeo) {
+              const h = Math.max(turns * wSc * 2.05, 4.4 * (1 - frac * 0.45));
+              updateHelixInPlace(cadSpring.geometry, rSc, h, turns, wSc, isStr, (instF / Math.max(1, state.F)) * (state.tau / state.tauAllow));
+            }
+          }
+          lastGeoKey = geoKey;
+          sRen.render(sScene, sCam);
+        }
+
+        // Update Live HUD & Graph only when values change
+        const hudKey = `${instF.toFixed(3)}|${instDelta.toFixed(4)}|${state.k.toFixed(3)}|${state.dispMode}|${state.isClash}|${state.roadBind}|${state.slenderness.toFixed(3)}`;
+        if (hudKey !== lastHudKey) {
+          lastHudKey = hudKey;
+          const instTau = state.tau * (instF / Math.max(1, state.F));
+          const instU = (0.5 * instF * instDelta) / 1000;
+          HUD_EL.F.textContent = `${fmt(instF, 4)} N`;
+          HUD_EL.delta.textContent = `${fmt(instDelta, 4)} mm`;
+          HUD_EL.tau.textContent = `${fmt(instTau, 4)} MPa`;
+          HUD_EL.k.textContent = `${fmt(state.k, 4)} N/mm`;
+          HUD_EL.U.textContent = `${fmt(instU, 4)} J`;
+          HUD_EL.dim.innerHTML = `d = ${fmt(state.d, 4)} mm | D = ${fmt(state.D, 4)} mm<br/>L0 = ${fmt(state.L0, 4)} mm | Lc = ${fmt(Math.max(state.Ls, state.L0 - instDelta), 4)} mm | Ls = ${fmt(state.Ls, 4)} mm`;
+
+          if (state.dispMode === 'stress') {
+            HUD_EL.legMin.textContent = fmt(state.tauOut * (instF / Math.max(1, state.F)), 4);
+            HUD_EL.legMid.textContent = fmt(instTau * 0.5, 4);
+            HUD_EL.legMax.textContent = fmt(instTau, 4);
+          }
+
+          if (state.simMode === 'road' && state.roadBind) {
+            HUD_EL.clash.textContent = '⚠ COIL BINDING — SOLID LENGTH LIMIT REACHED';
+            HUD_EL.clash.style.color = '#f87171';
+          } else if (state.isClash) {
+            HUD_EL.clash.textContent = '⚠ COIL CLASH / SOLID BOTTOMING';
+            HUD_EL.clash.style.color = '#f87171';
+          } else if (state.slenderness > 4.0) {
+            HUD_EL.clash.textContent = `⚠ Buckling Risk (L0/D = ${fmt(state.slenderness, 4)})`;
+            HUD_EL.clash.style.color = '#fde68a';
+          } else {
+            HUD_EL.clash.textContent = 'Clearance & Stability OK';
+            HUD_EL.clash.style.color = '#34d399';
+          }
+
+          drawLiveFD(instDelta, instF);
+        }
+      }
+
+      function startStudioLoop() { lastFrameTs = 0; lastGeoKey = ''; lastHudKey = ''; if (!studioRaf) animStudio(); }
+      function stopStudioLoop() { if (studioRaf) { cancelAnimationFrame(studioRaf); studioRaf = null; } }
+
+      /* ======================================================================
+         7. CALCULATORS (TABS 1 TO 5)
+         ====================================================================== */
+      function renderKPIs(id, items) {
+        document.getElementById(id).innerHTML = items.map(x => `
+          <div class="kpi ${x.c || ''}">
+            <div class="kpi-l">${x.l}</div>
+            <div class="kpi-v">${x.v}</div>
+            ${x.s ? `<div class="kpi-s">${x.s}</div>` : ''}
+          </div>
+        `).join('');
+      }
+
+      function setWarn(msg) {
+        const w = document.getElementById('warn-box');
+        w.textContent = msg ? '⚠ ' + msg : '';
+        w.classList.toggle('show', !!msg);
+      }
+
+      function solveForward() {
+        const F = parseFloat(document.getElementById('f-F').value);
+        const D = parseFloat(document.getElementById('f-D').value);
+        const d = parseFloat(document.getElementById('f-d').value);
+        const N = parseFloat(document.getElementById('f-N').value);
+        const G = parseFloat(document.getElementById('f-G').value);
+        const rho = parseFloat(document.getElementById('f-rho').value);
+        const tauAllow = parseFloat(document.getElementById('f-tau').value);
+        const end = document.getElementById('f-end').value;
+
+        if (!(F > 0 && D > 0 && d > 0 && N > 0 && G > 0 && rho > 0 && tauAllow > 0)) {
+          setWarn('All inputs must be positive numbers.');
+          return;
+        }
+        if (D / d <= 1.2) { setWarn(`Spring Index C = ${fmt(D / d, 4)} must be > 1.2.`); return; }
+        setWarn(D / d < 4 || D / d > 12 ? `Spring Index C = ${fmt(D / d, 4)} is outside recommended 4–12 range.` : '');
+
+        const r = SpringEngine.compute({ F, D, d, N, G, rho, tauAllow, end });
+        Object.assign(state, r);
+
+        const pill = document.getElementById('global-safety-pill');
+        if (r.fos >= 1.5) { pill.className = 'safety-pill'; pill.textContent = `● SAFE • FOS ${fmt(r.fos, 4)}`; }
+        else if (r.fos >= 1.0) { pill.className = 'safety-pill warn'; pill.textContent = `▲ CAUTION • FOS ${fmt(r.fos, 4)}`; }
+        else { pill.className = 'safety-pill danger'; pill.textContent = `✖ FAILURE • FOS ${fmt(r.fos, 4)}`; }
+
+        renderKPIs('kpi-t1', [
+          { l: 'Spring Index (C)', v: fmt(r.C, 4), s: r.C >= 4 && r.C <= 12 ? 'Ideal (4–12)' : 'Outside 4–12', c: 'hi' },
+          { l: 'Wahl Factor (Kw)', v: fmt(r.Kw, 4), s: `Ks = ${fmt(r.Ks, 4)}`, c: 'hi' },
+          { l: 'Nominal Stress (τ₀)', v: `${fmt(r.tau0, 4)} MPa`, s: '8FD / (πd³)' },
+          { l: 'Peak Wahl Stress (τ)', v: `${fmt(r.tau, 4)} MPa`, s: `FOS = ${fmt(r.fos, 4)}`, c: r.fos >= 1.5 ? 'ok' : (r.fos >= 1 ? 'warn' : 'bad') },
+          { l: 'Axial Deflection (δ)', v: `${fmt(r.delta, 4)} mm`, s: '8FD³N / (Gd⁴)', c: 'hi' },
+          { l: 'Stiffness Rate (k)', v: `${fmt(r.k, 4)} N/mm`, s: 'Gd⁴ / (8D³N)' },
+          { l: 'Strain Energy (U)', v: `${fmt(r.U_J, 4)} J`, s: `${fmt(r.U_Nmm, 4)} N·mm` },
+          { l: 'Solid & Free Length', v: `${fmt(r.L0, 4)} mm`, s: `Ls=${fmt(r.Ls, 4)} | Lc=${fmt(r.Lc, 4)}` },
+          { l: 'Total Coils & Pitch', v: `Nt = ${fmt(r.Nt, 4)}`, s: `p = ${fmt(r.pitch, 4)} mm` },
+          { l: 'Buckling (L0 / D)', v: fmt(r.slenderness, 4), s: r.buckleStatus, c: r.slenderness <= 4 ? 'ok' : 'warn' },
+          { l: 'Surge Freq (Fixed/Free)', v: `${fmt(r.fnFixed, 4)} Hz`, s: `1-End-Free: ${fmt(r.fnFree, 4)} Hz` },
+          { l: 'Mass & Weight Red.', v: `${fmt(r.mass, 4)} kg`, s: `${fmt(r.wr, 4)}% vs Steel`, c: r.wr > 0 ? 'ok' : '' }
+        ]);
+
+        // Tab 5 Derivations & Why This Parameter Matters
+        document.getElementById('deriv-grid').innerHTML = [
+          { t: '1. Spring Index (C)', eq: `C = D / d = ${fmt(D,4)} / ${fmt(d,4)} = ${fmt(r.C,4)}`, why: 'Controls coilability and curvature stress. Recommended 4 ≤ C ≤ 12.' },
+          { t: '2. Wahl Factor (Kw)', eq: `Kw = (4C-1)/(4C-4) + 0.615/C = ${fmt(r.Kw,4)}`, why: 'Captures direct transverse shear + inner-coil curvature stress concentration.' },
+          { t: '3. Peak Shear Stress (τ)', eq: `τ₀ = 8FD/(πd³) = ${fmt(r.tau0,4)} MPa\nτ = Kw·τ₀ = ${fmt(r.tau,4)} MPa (FOS = ${fmt(r.fos,4)})`, why: 'Governs static yielding and fatigue initiation at the inner coil fibre.' },
+          { t: '4. Deflection & Stiffness', eq: `δ = 8FD³N/(Gd⁴) = ${fmt(r.delta,4)} mm\nk = F/δ = ${fmt(r.k,4)} N/mm`, why: 'Determines ride compliance, shock travel, and load-carrying rate.' },
+          { t: '5. Strain Energy (U)', eq: `U = ½·F·δ = ${fmt(r.U_Nmm,4)} N·mm = ${fmt(r.U_J,4)} J`, why: 'Measures elastic shock energy absorbed per compression stroke.' },
+          { t: '6. Surge Frequency (fn)', eq: `fn = (d_m/(2πD_m²N))·√(G_Pa/(2ρ)) = ${fmt(r.fnFixed,4)} Hz\n1-End-Free = ${fmt(r.fnFree,4)} Hz`, why: 'Must exceed 15× forcing frequency to avoid destructive coil resonance.' },
+          { t: '7. Buckling Stability', eq: `L0 = ${fmt(r.L0,4)} mm, L0/D = ${fmt(r.slenderness,4)}\nStatus: ${r.buckleStatus}`, why: 'Slender springs (L0/D > 4.0) buckle laterally unless guided by a sleeve.' },
+          { t: '8. Mass & Weight Reduction', eq: `m = ${fmt(r.mass,4)} kg | %WR = (7850 - ${fmt(rho,4)})/7850 × 100 = ${fmt(r.wr,4)}%`, why: 'Composite GFRP/CFRP reduces unsprung vehicle mass and improves efficiency.' }
+        ].map(x => `<div class="step-card"><h4>${x.t}</h4><div class="step-eq">${x.eq.replace(/\n/g, '<br/>')}</div><div class="step-why"><strong>Why it matters:</strong> ${x.why}</div></div>`).join('');
+
+        state.reportText = `HELIXMIND 3D AI — SPRING ENGINEERING REPORT (DDH 4th Ed., Ch. 11)\n==================================================================\nInputs:\n  F = ${fmt(F,4)} N | D = ${fmt(D,4)} mm | d = ${fmt(d,4)} mm | N = ${fmt(N,4)}\n  G = ${fmt(G,4)} MPa | rho = ${fmt(rho,4)} kg/m^3 | tau_allow = ${fmt(tauAllow,4)} MPa\n\nResults (4-Decimal Precision):\n  Spring Index (C)        = ${fmt(r.C,4)}\n  Wahl Factor (Kw)        = ${fmt(r.Kw,4)} (Ks = ${fmt(r.Ks,4)})\n  Nominal Stress (tau0)   = ${fmt(r.tau0,4)} MPa\n  Peak Wahl Stress (tau)  = ${fmt(r.tau,4)} MPa\n  Factor of Safety (FOS)  = ${fmt(r.fos,4)}\n  Axial Deflection (delta)= ${fmt(r.delta,4)} mm\n  Stiffness (k)           = ${fmt(r.k,4)} N/mm\n  Strain Energy (U)       = ${fmt(r.U_J,4)} J (${fmt(r.U_Nmm,4)} N.mm)\n  Total Coils (Nt)        = ${fmt(r.Nt,4)}\n  Solid Length (Ls)       = ${fmt(r.Ls,4)} mm\n  Free Length (L0)        = ${fmt(r.L0,4)} mm\n  Compressed Length (Lc)  = ${fmt(r.Lc,4)} mm\n  Pitch (p)               = ${fmt(r.pitch,4)} mm\n  Buckling Ratio (L0/D)   = ${fmt(r.slenderness,4)} (${r.buckleStatus})\n  Surge Freq (Fixed)      = ${fmt(r.fnFixed,4)} Hz (1-End-Free: ${fmt(r.fnFree,4)} Hz)\n  Spring Mass             = ${fmt(r.mass,4)} kg\n  Weight Reduction vs Stl = ${fmt(r.wr,4)}%\n\nNote: Stress heatmap and calculations are analytical approximations (Not FEA).`;
+
+        lastGeoKey = '';
+        lastHudKey = '';
+        solveFatigue();
+      }
+
+      function solveInverse() {
+        // Mode A: Find Wire Dia d
+        const Fa = parseFloat(document.getElementById('ia-F').value);
+        const Ca = parseFloat(document.getElementById('ia-C').value);
+        const ta = parseFloat(document.getElementById('ia-tau').value);
+        if (Fa > 0 && Ca > 1.2 && ta > 0) {
+          const Kw = ((4 * Ca - 1) / (4 * Ca - 4)) + (0.615 / Ca);
+          const dEx = Math.sqrt((8 * Fa * Ca * Kw) / (Math.PI * ta));
+          const dStd = STD_WIRES.find(w => w >= dEx) || Math.ceil(dEx);
+          const Da = Ca * dStd;
+          state.lastInv = { F: Fa, D: Da, d: dStd, N: state.N, G: state.G, tauAllow: ta };
+          renderKPIs('kpi-invA', [
+            { l: 'Wahl Factor (Kw)', v: fmt(Kw, 4) },
+            { l: 'Exact Wire Dia (d)', v: `${fmt(dEx, 4)} mm` },
+            { l: 'Standard Wire (d_std)', v: `${fmt(dStd, 4)} mm`, c: 'hi' },
+            { l: 'Mean Coil Dia (D)', v: `${fmt(Da, 4)} mm`, c: 'ok' }
+          ]);
+        }
+
+        // Mode B: Find Active Coils N
+        const Fb = parseFloat(document.getElementById('ib-F').value);
+        const Db = parseFloat(document.getElementById('ib-D').value);
+        const db = parseFloat(document.getElementById('ib-d').value);
+        const Gb = parseFloat(document.getElementById('ib-G').value);
+        const delB = parseFloat(document.getElementById('ib-del').value);
+        if (Fb > 0 && Db > db && db > 0 && Gb > 0 && delB > 0) {
+          const Nreq = (delB * Gb * Math.pow(db, 4)) / (8 * Fb * Math.pow(Db, 3));
+          state.lastInv = { F: Fb, D: Db, d: db, N: Math.max(1, Number(Nreq.toFixed(2))), G: Gb, tauAllow: state.tauAllow };
+          renderKPIs('kpi-invB', [
+            { l: 'Required Active Coils (N)', v: fmt(Nreq, 4), c: 'hi' },
+            { l: 'Total Coils (Sq & Grd)', v: fmt(Nreq + 2, 4), c: 'ok' },
+            { l: 'Target Stiffness (k)', v: `${fmt(Fb / delB, 4)} N/mm` }
+          ]);
+        }
+
+        // Mode C: Find Required Shear Modulus G
+        const Fc = parseFloat(document.getElementById('ic-F').value);
+        const Dc = parseFloat(document.getElementById('ic-D').value);
+        const dc = parseFloat(document.getElementById('ic-d').value);
+        const Nc = parseFloat(document.getElementById('ic-N').value);
+        const delC = parseFloat(document.getElementById('ic-del').value);
+        if (Fc > 0 && Dc > dc && dc > 0 && Nc > 0 && delC > 0) {
+          const Greq = (8 * Fc * Math.pow(Dc, 3) * Nc) / (delC * Math.pow(dc, 4));
+          state.lastInv = { F: Fc, D: Dc, d: dc, N: Nc, G: Number(Greq.toFixed(4)), tauAllow: state.tauAllow };
+          renderKPIs('kpi-invC', [
+            { l: 'Required Shear Mod (G)', v: `${fmt(Greq, 4)} MPa`, c: 'hi' },
+            { l: 'Target Stiffness (k)', v: `${fmt(Fc / delC, 4)} N/mm`, c: 'ok' },
+            { l: 'Stored Energy (U)', v: `${fmt(0.5 * Fc * delC / 1000, 4)} J` }
+          ]);
+        }
+      }
+
+      function solveFatigue() {
+        const Fmin = parseFloat(document.getElementById('fat-min').value);
+        const Fmax = parseFloat(document.getElementById('fat-max').value);
+        const Sut = parseFloat(document.getElementById('fat-sut').value);
+        const Sys = parseFloat(document.getElementById('fat-sys').value);
+        const Sen = parseFloat(document.getElementById('fat-sen').value);
+        if (!(Fmax >= Fmin && Sut > 0 && Sys > 0 && Sen > 0)) return;
+
+        const Fm = (Fmax + Fmin) / 2, Fa = (Fmax - Fmin) / 2;
+        const tm = state.Ks * (8 * Fm * state.D) / (Math.PI * Math.pow(state.d, 3));
+        const ta = state.Kw * (8 * Fa * state.D) / (Math.PI * Math.pow(state.d, 3));
+        const Sus = 0.67 * Sut;
+        const nSod = 1 / ((tm / Sys) + (ta / Sen));
+        const nGood = 1 / ((tm / Sus) + (ta / Sen));
+
+        renderKPIs('kpi-t3', [
+          { l: 'Mean / Amp Load', v: `${fmt(Fm, 4)} / ${fmt(Fa, 4)} N` },
+          { l: 'Mean Stress (τ_m)', v: `${fmt(tm, 4)} MPa`, s: `Ks = ${fmt(state.Ks, 4)}` },
+          { l: 'Amp Stress (τ_a)', v: `${fmt(ta, 4)} MPa`, s: `Kw = ${fmt(state.Kw, 4)}` },
+          { l: 'Soderberg FOS', v: fmt(nSod, 4), c: nSod >= 1.5 ? 'ok' : (nSod >= 1 ? 'warn' : 'bad') },
+          { l: 'Goodman FOS', v: fmt(nGood, 4), c: nGood >= 1.5 ? 'ok' : (nGood >= 1 ? 'warn' : 'bad') }
+        ]);
+
+        const c = document.getElementById('canvas-soderberg');
+        if (!c) return;
+        const w = c.clientWidth || 380, h = 180;
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+        const ctx = c.getContext('2d'), p = 36;
+        ctx.clearRect(0, 0, w, h);
+        ctx.strokeStyle = 'rgba(148,163,184,0.4)';
+        ctx.beginPath(); ctx.moveTo(p, 14); ctx.lineTo(p, h - p); ctx.lineTo(w - 16, h - p); ctx.stroke();
+
+        const maxX = Math.max(Sus * 1.15, Sys * 1.15, tm * 1.25);
+        const maxY = Math.max(Sen * 1.2, ta * 1.25);
+        const sx = v => p + (v / maxX) * (w - p - 24);
+        const sy = v => (h - p) - (v / maxY) * (h - p - 22);
+
+        // Goodman line
+        ctx.strokeStyle = '#ffb703'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(sx(0), sy(Sen)); ctx.lineTo(sx(Sus), sy(0)); ctx.stroke();
+        // Soderberg line
+        ctx.strokeStyle = '#00e5ff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(sx(0), sy(Sen)); ctx.lineTo(sx(Sys), sy(0)); ctx.stroke();
+        // Operating point
+        ctx.fillStyle = nSod >= 1.2 ? '#10b981' : '#ef4444';
+        ctx.beginPath(); ctx.arc(sx(tm), sy(ta), 5, 0, Math.PI * 2); ctx.fill();
+
+        ctx.font = '10px JetBrains Mono'; ctx.fillStyle = '#00e5ff';
+        ctx.fillText(`Soderberg (Sys=${Sys})`, p + 6, 22);
+        ctx.fillStyle = '#ffb703';
+        ctx.fillText(`Goodman (Sus=${fmt(Sus,0)})`, p + 150, 22);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(`Op (${fmt(tm,1)}, ${fmt(ta,1)})`, Math.min(w - 110, sx(tm) + 8), Math.max(36, sy(ta) + 4));
+      }
+
+      function solveOther() {
+        // Torsion
+        const M = +document.getElementById('tor-M').value, Dt = +document.getElementById('tor-D').value, dt = +document.getElementById('tor-d').value, Nt = +document.getElementById('tor-N').value, Et = +document.getElementById('tor-E').value;
+        if (M > 0 && Dt > dt && dt > 0 && Nt > 0 && Et > 0) {
+          const Ct = Dt / dt, Ki = (4 * Ct * Ct - Ct - 1) / (4 * Ct * (Ct - 1));
+          const sig = Ki * (32 * M) / (Math.PI * Math.pow(dt, 3));
+          const thRad = (64 * M * Dt * Nt) / (Et * Math.pow(dt, 4));
+          renderKPIs('kpi-tor', [
+            { l: 'Index C & Ki', v: `${fmt(Ct, 4)} / ${fmt(Ki, 4)}` },
+            { l: 'Bending Stress (σ_b)', v: `${fmt(sig, 4)} MPa`, c: 'hi' },
+            { l: 'Angular Deflection', v: `${fmt(thRad * 180 / Math.PI, 4)}°`, s: `${fmt(thRad, 4)} rad`, c: 'ok' }
+          ]);
+        }
+
+        // Leaf
+        const F2 = +document.getElementById('lf-2F').value, L2 = +document.getElementById('lf-2L').value, nf = +document.getElementById('lf-nf').value, ng = +document.getElementById('lf-ng').value, b = +document.getElementById('lf-b').value, t = +document.getElementById('lf-t').value, El = +document.getElementById('lf-E').value;
+        if (F2 > 0 && L2 > 0 && (nf + ng) > 0 && b > 0 && t > 0 && El > 0) {
+          const F = F2 / 2, L = L2 / 2, n = nf + ng;
+          const sigL = (18 * F * L) / (b * t * t * (3 * nf + 2 * ng));
+          const delL = (12 * F * Math.pow(L, 3)) / (El * b * Math.pow(t, 3) * (3 * nf + 2 * ng));
+          const nip = (2 * F * Math.pow(L, 3)) / (El * b * Math.pow(t, 3) * n);
+          renderKPIs('kpi-leaf', [
+            { l: 'Bending Stress (σ_b)', v: `${fmt(sigL, 4)} MPa`, c: 'hi' },
+            { l: 'Central Deflection (δ)', v: `${fmt(delL, 4)} mm`, c: 'ok' },
+            { l: 'Nipping Gap (C_n)', v: `${fmt(nip, 4)} mm`, s: `Total Leaves n = ${n}` }
+          ]);
+        }
+
+        // Series / Parallel / Concentric
+        const k1 = +document.getElementById('cm-k1').value, k2 = +document.getElementById('cm-k2').value, Fc = +document.getElementById('cm-F').value;
+        if (k1 > 0 && k2 > 0 && Fc > 0) {
+          const ks = (k1 * k2) / (k1 + k2), kp = k1 + k2;
+          const f1 = Fc * (k1 / kp), f2 = Fc * (k2 / kp);
+          renderKPIs('kpi-comb', [
+            { l: 'Series k_eq', v: `${fmt(ks, 4)} N/mm`, s: `δ = ${fmt(Fc / ks, 4)} mm` },
+            { l: 'Parallel / Concentric k_eq', v: `${fmt(kp, 4)} N/mm`, s: `δ = ${fmt(Fc / kp, 4)} mm`, c: 'hi' },
+            { l: 'Concentric Load Share', v: `F₁=${fmt(f1, 4)} N`, s: `F₂=${fmt(f2, 4)} N`, c: 'ok' }
+          ]);
+        }
+      }
+
+      /* ======================================================================
+         8. AI COPILOT NATURAL-LANGUAGE PARSER & FULL SYNCHRONIZATION
+         ====================================================================== */
+      function extractValWithUnit(txt, patterns, unitMap) {
+        for (const re of patterns) {
+          const m = txt.match(re);
+          if (m) {
+            const val = parseFloat(m[1]);
+            if (Number.isFinite(val) && val > 0) {
+              const u = (m[2] || '').toLowerCase().trim();
+              const mult = (unitMap && unitMap[u]) ? unitMap[u] : 1;
+              return val * mult;
+            }
+          }
+        }
+        return null;
+      }
+
+      function executeAI(raw) {
+        const q = (raw || '').trim();
+        if (!q) return;
+        const low = q.toLowerCase();
+        const out = document.getElementById('ai-reply');
+        const notes = [];
+
+        // 1. Extract all numerical parameters (with SI unit conversion)
+        let F = extractValWithUnit(q, [
+          /\b(?:load|force|axial\s*load|F)\s*(?:=|is|of|:)?\s*([\d.]+)\s*(kN|N)?\b/i,
+          /\b([\d.]+)\s*(kN|N)\b(?:\s*(?:load|force|axial))?/i
+        ], { kn: 1000, n: 1 });
+
+        let D = extractValWithUnit(q, [
+          /\b(?:mean\s*(?:coil\s*)?dia(?:meter)?|coil\s*dia(?:meter)?)\s*(?:=|is|of|:)?\s*([\d.]+)\s*(mm|cm|m)?\b/i,
+          /\bD\s*(?:=|:)\s*([\d.]+)\s*(mm|cm|m)?\b/,
+          /\bD\s+([\d.]+)\s*(mm|cm|m)?\b/
+        ], { mm: 1, cm: 10, m: 1000 });
+
+        let d = extractValWithUnit(q, [
+          /\b(?:wire\s*dia(?:meter)?|rod\s*dia(?:meter)?|bar\s*dia(?:meter)?)\s*(?:=|is|of|:)?\s*([\d.]+)\s*(mm|cm|m)?\b/i,
+          /\bd\s*(?:=|:)\s*([\d.]+)\s*(mm|cm|m)?\b/,
+          /\bd\s+([\d.]+)\s*(mm|cm|m)?\b/
+        ], { mm: 1, cm: 10, m: 1000 });
+
+        const C_in = extractValWithUnit(q, [
+          /\b(?:spring\s*index|index)\s*(?:=|is|of|:)?\s*([\d.]+)\b/i,
+          /\bC\s*(?:=|:)\s*([\d.]+)\b/
+        ]);
+
+        const N = extractValWithUnit(q, [
+          /\b(?:active\s*coils?|coils?|turns?|N)\s*(?:=|is|of|:)?\s*([\d.]+)\b/i,
+          /\b([\d.]+)\s*(?:active\s*)?(?:coils?|turns?)\b/i
+        ]);
+
+        const G = extractValWithUnit(q, [
+          /\b(?:shear\s*modulus|modulus\s*of\s*rigidity|rigidity|G)\s*(?:=|is|of|:)?\s*([\d.]+)\s*(GPa|MPa|N\/mm2)?\b/i,
+          /\b([\d.]+)\s*(GPa)\b/i
+        ], { gpa: 1000, mpa: 1, 'n/mm2': 1 });
+
+        const rho = extractValWithUnit(q, [
+          /\b(?:density|rho)\s*(?:=|is|of|:)?\s*([\d.]+)\b/i
+        ]);
+
+        const tauAllow = extractValWithUnit(q, [
+          /\b(?:allowable\s*(?:shear\s*)?stress|max\s*stress|tau_?allow|tau)\s*(?:=|is|of|:)?\s*([\d.]+)\s*(MPa)?\b/i
+        ], { mpa: 1 });
+
+        const targetDelta = extractValWithUnit(q, [
+          /\b(?:target\s*deflection|deflection|delta)\s*(?:=|is|of|:)?\s*([\d.]+)\s*(mm|cm)?\b/i
+        ], { mm: 1, cm: 10 });
+
+        // Resolve C -> D or d if provided
+        if (C_in && d && !D) D = C_in * d;
+        if (C_in && D && !d) d = D / C_in;
+
+        const matReq = low.includes('steel') ? 'steel'
+          : (low.includes('cfrp') || low.includes('carbon')) ? 'cfrp'
+          : (low.includes('gfrp') || low.includes('glass')) ? 'gfrp'
+          : null;
+
+        const hasExplicitParams = !!(F || D || d || N || G || rho || tauAllow || C_in);
+
+        // 2. Execute 3D simulation, display & playback commands (can combine with calculations!)
+        if (low.includes('road') || low.includes('suspension')) {
+          setSimMode('road');
+          notes.push('3D Mode → <strong>Vehicle Suspension (Road 3D)</strong>');
+          if (low.includes('pothole')) { state.roadProfile = 'pothole'; document.querySelectorAll('[data-road]').forEach(x => x.classList.toggle('active', x.dataset.road === 'pothole')); }
+          else if (low.includes('sine')) { state.roadProfile = 'sine'; document.querySelectorAll('[data-road]').forEach(x => x.classList.toggle('active', x.dataset.road === 'sine')); }
+          else if (low.includes('rough')) { state.roadProfile = 'rough'; document.querySelectorAll('[data-road]').forEach(x => x.classList.toggle('active', x.dataset.road === 'rough')); }
+          else if (low.includes('bump')) { state.roadProfile = 'bump'; document.querySelectorAll('[data-road]').forEach(x => x.classList.toggle('active', x.dataset.road === 'bump')); }
+        } else if (low.includes('utm')) {
+          setSimMode('utm');
+          notes.push('3D Mode → <strong>UTM Compression Rig</strong>');
+        } else if (low.includes('cad')) {
+          setSimMode('cad');
+          notes.push('3D Mode → <strong>CAD &amp; Dimensions</strong>');
+        } else if (low.includes('compare')) {
+          setSimMode('compare');
+          notes.push('3D Mode → <strong>Steel vs GFRP vs CFRP Comparison</strong>');
+        }
+
+        if (low.includes('heatmap') || low.includes('stress map') || low.includes('show stress')) {
+          setDispMode('stress');
+          notes.push('Display → <strong>Analytical Wahl Stress Heatmap (Not FEA)</strong>');
+        } else if (low.includes('wireframe')) {
+          setDispMode('wireframe');
+          notes.push('Display → <strong>CAD Wireframe</strong>');
+        } else if (low.includes('solid')) {
+          setDispMode('solid');
+          notes.push('Display → <strong>Solid Material Texture</strong>');
+        }
+
+        if (low.includes('pause') || low.includes('stop')) {
+          state.playing = false;
+          document.getElementById('btn-play').textContent = '▶ Play';
+          notes.push('Animation → <strong>Paused</strong>');
+        } else if (low.includes('play') || low.includes('resume')) {
+          state.playing = true;
+          document.getElementById('btn-play').textContent = '⏸ Pause';
+          notes.push('Animation → <strong>Playing</strong>');
+        }
+        if (low.includes('slow')) {
+          state.slowMo = true;
+          document.getElementById('btn-slowmo').classList.add('active');
+          notes.push('Speed → <strong>Slow-Mo (0.25x)</strong>');
+        }
+
+        // 3. Dedicated Preset Chips & Pure Explanation Queries (only when no new custom parameters override them)
+        if ((low.includes('case study') || low === 'load 500n gfrp case study') && !(D && D !== 60) && !(d && d !== 12) && !(F && F !== 500)) {
+          applyPreset('gfrp500');
+          lastGeoKey = ''; lastHudKey = '';
+          out.innerHTML = `<strong>Loaded 500N GFRP Case Study:</strong> <code>F=500.0000 N, D=60.0000 mm, d=12.0000 mm, N=5.0000, G=8000.0000 MPa</code> → <code>C=${fmt(state.C,4)}</code>, <code>Kw=${fmt(state.Kw,4)}</code>, <code>τ=${fmt(state.tau,4)} MPa</code>, <code>δ=${fmt(state.delta,4)} mm</code>, <code>k=${fmt(state.k,4)} N/mm</code>.` + (notes.length ? `<br/>${notes.join(' • ')}` : '');
+          return;
+        }
+        if ((low.includes('target 20') || low === 'target 20mm deflection') && !hasExplicitParams) {
+          applyPreset('gfrp20');
+          lastGeoKey = ''; lastHudKey = '';
+          out.innerHTML = `<strong>Loaded Revised 20mm GFRP Target:</strong> Required effective shear modulus <code>G = 1040.0000 MPa</code> gives <code>δ = ${fmt(state.delta,4)} mm</code>, <code>k = ${fmt(state.k,4)} N/mm</code>, and <code>U = ${fmt(state.U_J,4)} J</code>.` + (notes.length ? `<br/>${notes.join(' • ')}` : '');
+          return;
+        }
+        if (low.includes('wahl') && !hasExplicitParams && !matReq && notes.length === 0) {
+          out.innerHTML = `<strong>Wahl Correction Factor (Kw):</strong> Accounts for direct transverse shear + inner-coil curvature stress concentration. At <code>C = ${fmt(state.C,4)}</code>, <code>Kw = (4C-1)/(4C-4) + 0.615/C = ${fmt(state.Kw,4)}</code>, raising nominal stress <code>${fmt(state.tau0,4)} MPa</code> to <code>${fmt(state.tau,4)} MPa</code>.`;
+          return;
+        }
+
+        // 4. If pure 3D/display command without calculation parameters
+        if (!hasExplicitParams && !matReq && !targetDelta) {
+          if (notes.length > 0) {
+            lastGeoKey = ''; lastHudKey = '';
+            out.innerHTML = `<strong>3D Studio Updated:</strong> ${notes.join(' • ')}. Current active design: <code>F=${fmt(state.F,4)} N</code>, <code>τ=${fmt(state.tau,4)} MPa</code>, <code>δ=${fmt(state.delta,4)} mm</code>.`;
+          } else {
+            out.innerHTML = `<strong>HelixMind AI:</strong> Provide spring parameters (e.g. <code>F=1000 D=80 d=10 N=8 steel</code>) or a 3D command (<code>road</code>, <code>utm</code>, <code>compare</code>, <code>stress heatmap</code>).`;
+          }
+          return;
+        }
+
+        // 5. New Calculation Request: Check for missing essential parameters when starting a new problem
+        const isNewProblem = /\b(design|calculate|compute|solve|find|analyze|new|for\s+a)\b/i.test(q);
+        const missing = [];
+        if (isNewProblem) {
+          if (!F) missing.push('<code>F</code> (Axial Load, N)');
+          if (!D) missing.push('<code>D</code> (Mean Coil Dia, mm)');
+          if (!d) missing.push('<code>d</code> (Wire/Rod Dia, mm)');
+          if (!N) missing.push('<code>N</code> (Active Coils)');
+        }
+
+        // Clear stale preset highlight whenever user submits custom parameters/material
+        document.querySelectorAll('[data-preset]').forEach(b => b.classList.remove('active'));
+
+        // Apply material first so explicit G/rho/tauAllow can override it cleanly
+        if (matReq) {
+          document.getElementById('f-mat').value = matReq;
+          applyMaterial(matReq);
+        }
+
+        // Update all extracted inputs before solving
+        if (F) { document.getElementById('f-F').value = F; document.getElementById('r-F').value = Math.min(5000, F); }
+        if (D) { document.getElementById('f-D').value = D; document.getElementById('r-D').value = Math.min(200, D); }
+        if (d) { document.getElementById('f-d').value = d; document.getElementById('r-d').value = Math.min(30, d); }
+        if (N) { document.getElementById('f-N').value = N; document.getElementById('r-N').value = Math.min(20, N); }
+        if (G) { document.getElementById('f-G').value = G; if (!matReq) document.getElementById('f-mat').value = 'custom'; }
+        if (rho) { document.getElementById('f-rho').value = rho; }
+        if (tauAllow) { document.getElementById('f-tau').value = tauAllow; }
+
+        // If a brand-new problem is missing essential parameters, ask the user instead of silently using stale case-study values
+        if (isNewProblem && missing.length > 0) {
+          const applied = [];
+          if (matReq) applied.push(`Material=${MATS[matReq].name}`);
+          if (F) applied.push(`F=${fmt(F,4)} N`);
+          if (D) applied.push(`D=${fmt(D,4)} mm`);
+          if (d) applied.push(`d=${fmt(d,4)} mm`);
+          if (N) applied.push(`N=${fmt(N,4)}`);
+          if (G) applied.push(`G=${fmt(G,4)} MPa`);
+          out.innerHTML = `<strong>Missing Essential Parameters:</strong> Captured ${applied.length ? `<code>${applied.join(', ')}</code>` : 'your request'}. To prevent using previous case-study values, please specify: ${missing.join(', ')}.<br/><em>Example:</em> <code>F=${F || 1000} D=${D || 80} d=${d || 10} N=${N || 8} ${matReq || 'steel'}</code>` + (notes.length ? `<br/>${notes.join(' • ')}` : '');
+          return;
+        }
+
+        // Switch to Forward Analysis tab if user is on another tab so updated parameters & KPIs are visible
+        document.querySelector('[data-tab="t1"]').click();
+        solveForward();
+        lastGeoKey = '';
+        lastHudKey = '';
+        drawLiveFD(state.deltaActual * state.cycle, state.k * state.deltaActual * state.cycle);
+
+        const matLabel = MATS[document.getElementById('f-mat').value]?.name || 'Custom';
+        out.innerHTML = `<strong>AI Solver Synchronized (${matLabel}):</strong> <code>F=${fmt(state.F,4)} N, D=${fmt(state.D,4)} mm, d=${fmt(state.d,4)} mm, N=${fmt(state.N,4)}, G=${fmt(state.G,4)} MPa</code> → <code>C=${fmt(state.C,4)}</code>, <code>Kw=${fmt(state.Kw,4)}</code>, <code>τ=${fmt(state.tau,4)} MPa</code> (FOS <code>${fmt(state.fos,4)}</code>), <code>δ=${fmt(state.delta,4)} mm</code>, <code>k=${fmt(state.k,4)} N/mm</code>, <code>U=${fmt(state.U_J,4)} J</code>.` + (notes.length ? `<br/>${notes.join(' • ')}` : '');
+      }
+
+      /* ======================================================================
+         9. UI CONTROLLERS, NAVIGATION & EVENT BINDINGS
+         ====================================================================== */
+      function switchPage(toStudio) {
+        const ov = document.getElementById('page-transition');
+        document.getElementById('transition-text').textContent = toStudio ? 'Launching 3D Spring Laboratory...' : 'Returning to Home Portal...';
+        ov.classList.add('active');
+        setTimeout(() => {
+          document.getElementById('page-home').classList.toggle('active', !toStudio);
+          document.getElementById('page-studio').classList.toggle('active', toStudio);
+          window.scrollTo(0, 0);
+          if (toStudio) {
+            stopHomeLoop();
+            requestAnimationFrame(() => {
+              initStudio3DLazy();
+              resizeStudio();
+              solveForward();
+              startStudioLoop();
+            });
+          } else {
+            stopStudioLoop();
+            startHomeLoop();
+          }
+          setTimeout(() => ov.classList.remove('active'), 240);
+        }, 560);
+      }
+
+      function setSimMode(m) {
+        state.simMode = m;
+        document.querySelectorAll('[data-sim]').forEach(b => b.classList.toggle('active', b.dataset.sim === m));
+        if (utmGrp) {
+          utmGrp.visible = m === 'utm';
+          roadGrp.visible = m === 'road';
+          cmpGrp.visible = m === 'compare';
+          cadGrp.visible = m === 'cad';
+          dimGrp.visible = (m === 'cad' || (m === 'utm' && state.showDims));
+        }
+        document.getElementById('road-row').style.display = m === 'road' ? 'flex' : 'none';
+        document.getElementById('hud-road-badge').style.display = m === 'road' ? 'block' : 'none';
+        document.getElementById('hud-compare').classList.toggle('show', m === 'compare');
+        document.getElementById('hud-dim').classList.toggle('show', m === 'cad' || state.showDims);
+      }
+
+      function setDispMode(m) {
+        state.dispMode = m;
+        document.querySelectorAll('[data-disp]').forEach(b => b.classList.toggle('active', b.dataset.disp === m));
+        document.getElementById('hud-legend').classList.toggle('show', m === 'stress');
+      }
+
+      function setTex(t) {
+        state.texKey = t;
+        document.querySelectorAll('[data-tex]').forEach(b => b.classList.toggle('active', b.dataset.tex === t));
+      }
+
+      function applyMaterial(key) {
+        state.matKey = key;
+        const m = MATS[key];
+        if (m && key !== 'custom') {
+          document.getElementById('f-G').value = m.G;
+          document.getElementById('f-rho').value = m.rho;
+          document.getElementById('f-tau').value = m.tau;
+          setTex(m.tex);
+        }
+      }
+
+      function applyPreset(key) {
+        document.querySelectorAll('[data-preset]').forEach(b => b.classList.toggle('active', b.dataset.preset === key));
+        const map = {
+          gfrp500:   { F: 500,  D: 60,  d: 12, N: 5, G: 8000,  rho: 2000, tau: 120, mat: 'gfrp' },
+          gfrp20:    { F: 500,  D: 60,  d: 12, N: 5, G: 1040,  rho: 2000, tau: 120, mat: 'custom' },
+          autoShock: { F: 2400, D: 110, d: 14, N: 7, G: 80000, rho: 7850, tau: 550, mat: 'steel' },
+          icValve:   { F: 350,  D: 28,  d: 4,  N: 6, G: 80000, rho: 7850, tau: 550, mat: 'steel' },
+          heavyBuf:  { F: 4500, D: 140, d: 22, N: 6, G: 80000, rho: 7850, tau: 550, mat: 'steel' }
+        };
+        const p = map[key];
+        if (!p) return;
+        document.getElementById('f-mat').value = p.mat;
+        document.getElementById('f-F').value = p.F; document.getElementById('r-F').value = Math.min(5000, p.F);
+        document.getElementById('f-D').value = p.D; document.getElementById('r-D').value = Math.min(200, p.D);
+        document.getElementById('f-d').value = p.d; document.getElementById('r-d').value = Math.min(30, p.d);
+        document.getElementById('f-N').value = p.N; document.getElementById('r-N').value = Math.min(20, p.N);
+        document.getElementById('f-G').value = p.G;
+        document.getElementById('f-rho').value = p.rho;
+        document.getElementById('f-tau').value = p.tau;
+        setTex(p.mat === 'steel' ? 'steel' : 'gfrp');
+        solveForward();
+      }
+
+      function downloadReport() {
+        const blob = new Blob([state.reportText || 'Run a calculation first.'], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'HelixMind_3D_Spring_Report.txt'; a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      // Bindings
+      document.getElementById('btn-launch-studio').addEventListener('click', () => switchPage(true));
+      document.getElementById('btn-back-home').addEventListener('click', () => switchPage(false));
+      document.getElementById('btn-export-top').addEventListener('click', downloadReport);
+      document.getElementById('btn-export-t5').addEventListener('click', downloadReport);
+
+      document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        camCtrl.tYaw = 0.35; camCtrl.tPitch = 0.22; camCtrl.tDist = 11.2; camCtrl.tPanX = 0; camCtrl.tPanY = 0;
+      });
+      document.getElementById('btn-toggle-dims').addEventListener('click', e => {
+        state.showDims = !state.showDims;
+        e.target.textContent = state.showDims ? 'Dimensions: ON' : 'Dimensions: OFF';
+        if (dimGrp) dimGrp.visible = state.showDims || state.simMode === 'cad';
+        document.getElementById('hud-dim').classList.toggle('show', state.showDims || state.simMode === 'cad');
+      });
+      document.getElementById('btn-play').addEventListener('click', e => {
+        state.playing = !state.playing;
+        e.target.textContent = state.playing ? '⏸ Pause' : '▶ Play';
+      });
+      document.getElementById('btn-reset-sim').addEventListener('click', () => {
+        sTick = 0; roadX = 0; zCh = 0; vCh = 0; state.cycle = 0;
+        document.getElementById('cycle-slider').value = 0;
+        document.getElementById('cycle-val').textContent = '0%';
+      });
+      document.getElementById('btn-slowmo').addEventListener('click', e => {
+        state.slowMo = !state.slowMo;
+        e.target.classList.toggle('active', state.slowMo);
+      });
+      document.getElementById('speed-slider').addEventListener('input', e => {
+        state.speed = parseFloat(e.target.value);
+        document.getElementById('speed-val').textContent = state.speed.toFixed(2) + 'x';
+      });
+      document.getElementById('cycle-slider').addEventListener('input', e => {
+        state.playing = false;
+        document.getElementById('btn-play').textContent = '▶ Play';
+        state.cycle = e.target.value / 100;
+        document.getElementById('cycle-val').textContent = e.target.value + '%';
+      });
+
+      document.querySelectorAll('[data-sim]').forEach(b => b.addEventListener('click', () => setSimMode(b.dataset.sim)));
+      document.querySelectorAll('[data-road]').forEach(b => b.addEventListener('click', () => {
+        state.roadProfile = b.dataset.road;
+        document.querySelectorAll('[data-road]').forEach(x => x.classList.toggle('active', x.dataset.road === state.roadProfile));
+      }));
+      document.querySelectorAll('[data-tex]').forEach(b => b.addEventListener('click', () => setTex(b.dataset.tex)));
+      document.querySelectorAll('[data-disp]').forEach(b => b.addEventListener('click', () => setDispMode(b.dataset.disp)));
+      document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+
+      document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => {
+        const id = b.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x.dataset.tab === id));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === id));
+        if (id === 't1') solveForward();
+        if (id === 't2') solveInverse();
+        if (id === 't3') solveFatigue();
+        if (id === 't4') solveOther();
+        if (id === 't5') solveForward();
+      }));
+
+      document.querySelectorAll('[data-inv]').forEach(b => b.addEventListener('click', () => {
+        const id = b.dataset.inv;
+        document.querySelectorAll('[data-inv]').forEach(x => x.classList.toggle('active', x.dataset.inv === id));
+        ['invA', 'invB', 'invC'].forEach(k => document.getElementById(k).classList.toggle('active', k === id));
+        solveInverse();
+      }));
+      document.getElementById('btn-apply-3d').addEventListener('click', () => {
+        if (!state.lastInv) return;
+        const x = state.lastInv;
+        document.getElementById('f-F').value = x.F; document.getElementById('r-F').value = Math.min(5000, x.F);
+        document.getElementById('f-D').value = x.D; document.getElementById('r-D').value = Math.min(200, x.D);
+        document.getElementById('f-d').value = x.d; document.getElementById('r-d').value = Math.min(30, x.d);
+        document.getElementById('f-N').value = x.N; document.getElementById('r-N').value = Math.min(20, x.N);
+        document.getElementById('f-G').value = x.G;
+        document.getElementById('f-tau').value = x.tauAllow;
+        document.querySelector('[data-tab="t1"]').click();
+      });
+
+      document.querySelectorAll('[data-oth]').forEach(b => b.addEventListener('click', () => {
+        const id = b.dataset.oth;
+        document.querySelectorAll('[data-oth]').forEach(x => x.classList.toggle('active', x.dataset.oth === id));
+        ['oth-tor', 'oth-leaf', 'oth-comb'].forEach(k => document.getElementById(k).classList.toggle('active', k === id));
+        solveOther();
+      }));
+
+      [['f-F', 'r-F'], ['f-D', 'r-D'], ['f-d', 'r-d'], ['f-N', 'r-N']].forEach(([fId, rId]) => {
+        const fEl = document.getElementById(fId), rEl = document.getElementById(rId);
+        fEl.addEventListener('input', () => { rEl.value = fEl.value; solveForward(); });
+        rEl.addEventListener('input', () => { fEl.value = rEl.value; solveForward(); });
+      });
+      document.getElementById('f-mat').addEventListener('change', e => { applyMaterial(e.target.value); solveForward(); });
+      ['f-end', 'f-G', 'f-rho', 'f-tau'].forEach(id => document.getElementById(id).addEventListener('input', solveForward));
+      ['ia-F', 'ia-C', 'ia-tau', 'ib-F', 'ib-D', 'ib-d', 'ib-G', 'ib-del', 'ic-F', 'ic-D', 'ic-d', 'ic-N', 'ic-del'].forEach(id => document.getElementById(id).addEventListener('input', solveInverse));
+      ['fat-min', 'fat-max', 'fat-sut', 'fat-sys', 'fat-sen'].forEach(id => document.getElementById(id).addEventListener('input', solveFatigue));
+      ['tor-M', 'tor-D', 'tor-d', 'tor-N', 'tor-E', 'lf-2F', 'lf-2L', 'lf-nf', 'lf-ng', 'lf-b', 'lf-t', 'lf-E', 'cm-k1', 'cm-k2', 'cm-F'].forEach(id => document.getElementById(id).addEventListener('input', solveOther));
+
+      const aiInp = document.getElementById('ai-input');
+      document.getElementById('btn-ai-send').addEventListener('click', () => executeAI(aiInp.value));
+      aiInp.addEventListener('keydown', e => { if (e.key === 'Enter') executeAI(aiInp.value); });
+      document.querySelectorAll('.ai-chip').forEach(c => c.addEventListener('click', () => { aiInp.value = c.dataset.q; executeAI(c.dataset.q); }));
+
+      window.addEventListener('resize', () => {
+        if (homeRen && homeCam) {
+          homeCam.aspect = window.innerWidth / window.innerHeight;
+          homeCam.updateProjectionMatrix();
+          homeRen.setSize(window.innerWidth, window.innerHeight);
+        }
+        resizeStudio();
+      });
+
+      // Safe Initialization
+      buildTextures();
+      initHome3D();
+      startHomeLoop();
+      solveForward();
+      solveInverse();
+      solveOther();
+    });
+  </script>
+</body>
+</html>
